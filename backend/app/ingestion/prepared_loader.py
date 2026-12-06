@@ -15,6 +15,7 @@ from .models import (
     SourceFormat,
     SourceRole,
     TableCell,
+    TableCellContent,
     TableData,
 )
 
@@ -58,5 +59,6 @@ def _table(value: dict) -> TableData:
         cell = {key: val for key, val in raw.items() if key in allowed}
         cell["spans"] = [InlineSpan(**span) for span in cell.get("spans", [])]
         cell["nested_tables"] = [_table(table) for table in cell.get("nested_tables", [])]
+        cell["content"] = [TableCellContent(**part) for part in cell.get("content", [])]
         cells.append(TableCell(**cell))
     return TableData(**{**value, "cells": cells})

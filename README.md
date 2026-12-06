@@ -225,7 +225,10 @@ không được áp dụng nếu tài liệu hoặc media thay đổi.
 
 ### Bảng và workbook
 
-Bảng DOCX giữ tọa độ ô, row span, column span và bảng lồng nhau. XLSX giữ tên sheet, tọa
+Bảng DOCX giữ tọa độ ô, row span, column span và bảng lồng nhau.
+Ảnh và công thức dạng ảnh được hiển thị ngay trong ô sở hữu; thứ tự văn bản, ảnh và bảng
+lồng trong ô được bảo toàn. Audit Markdown kiểm tra thêm số lần ảnh xuất hiện trong bảng.
+XLSX giữ tên sheet, tọa
 độ ô, công thức, cached value, merged range, data validation, hàng/cột ẩn và media đóng
 gói. Không coi cached value là kết luận pháp lý có thẩm quyền.
 

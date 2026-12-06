@@ -160,6 +160,35 @@ class _StubFormulaOCR:
         return r"x_i + y_i"
 
 
+def test_outer_text_keeps_order_around_nested_table_and_loader(tmp_path) -> None:
+    import json
+
+    from backend.app.ingestion.prepared_loader import load_prepared
+
+    source = tmp_path / "ordered.docx"
+    doc = Document()
+    outer = doc.add_table(rows=1, cols=1).cell(0, 0)
+    outer.text = "BEFORE"
+    inner = outer.add_table(rows=1, cols=1)
+    inner.cell(0, 0).paragraphs[0].add_run().add_picture(BytesIO(_tiny_png()), width=100000)
+    outer.add_paragraph("AFTER")
+    doc.save(source)
+    extracted = extract_docx(source)
+    markdown = write_markdown_view(extracted, tmp_path / "markdown").read_text(encoding="utf-8")
+    assert markdown.index("BEFORE") < markdown.index("<img ") < markdown.index("AFTER")
+    assert markdown.count("<img ") == 1
+    (tmp_path / "blocks.jsonl").write_text(
+        "".join(json.dumps(block.to_dict()) + "\n" for block in extracted.blocks), encoding="utf-8"
+    )
+    (tmp_path / "report.json").write_text(json.dumps({"extraction": extracted.report.to_dict()}), encoding="utf-8")
+    loaded = load_prepared(tmp_path, {
+        "artifact_dir": ".", "document_id": "fixture", "source_file": source.name,
+        "package_id": "fixture", "parent_document_id": "fixture",
+        "source_role": "primary_legal_document", "source_format": "docx",
+    })
+    assert [block.to_dict() for block in loaded.blocks] == [block.to_dict() for block in extracted.blocks]
+
+
 def test_formula_image_keeps_unverified_ocr_note_inside_cell(tmp_path) -> None:
     source = tmp_path / "formula-in-table.docx"
     doc = Document()
@@ -233,6 +262,10 @@ def test_structural_audit_accepts_image_links_rendered_inside_table(tmp_path) ->
     )
     result = audit(source_root, artifact_root, markdown_root)
     assert result["failed"] == 0, result
+    original = markdown.read_text(encoding="utf-8")
+    markdown.write_text(original.replace("<img ", "<span "), encoding="utf-8")
+    broken = audit(source_root, artifact_root, markdown_root)
+    assert "table_image_occurrences_differ" in broken["results"][0]["problems"]
 
 
 def test_structural_audit_accepts_converted_vector_png(tmp_path) -> None:
@@ -291,6 +324,7 @@ def test_structural_audit_accepts_converted_vector_png(tmp_path) -> None:
 
         asset_record = asset.to_dict()
         asset_record["filename"] = f"image1.{ext}"
+        asset_record["kind"] = "formula_image"
 
         (artifact_dir / "report.json").write_text(
             json.dumps({"assets": [asset_record]}),

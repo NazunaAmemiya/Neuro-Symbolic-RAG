@@ -6,9 +6,10 @@ import argparse
 import hashlib
 import json
 import sys
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -28,10 +29,32 @@ class TableCounter(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tables = 0
+        self.table_depth = 0
+        self.table_images = Counter()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "table":
             self.tables += 1
+            self.table_depth += 1
+        if tag == "img" and self.table_depth:
+            src = dict(attrs).get("src") or ""
+            asset_id = unquote(src).rsplit("/", 1)[-1].split("-", 1)[0]
+            self.table_images[asset_id] += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "table":
+            self.table_depth -= 1
+
+
+def _table_image_occurrences(table: dict) -> Counter:
+    counts = Counter()
+    for cell in table["cells"]:
+        for part in cell.get("content", []):
+            if part["kind"] in {"image", "formula_image"}:
+                counts[part.get("asset_id")] += 1
+        for nested in cell.get("nested_tables", []):
+            counts.update(_table_image_occurrences(nested))
+    return counts
 
 
 def audit(source_root: Path, artifact_root: Path, markdown_root: Path) -> dict:
@@ -81,6 +104,11 @@ def audit(source_root: Path, artifact_root: Path, markdown_root: Path) -> dict:
         expected_tables = len(tables) + nested
         if counter.tables != expected_tables:
             problems.append(f"markdown_tables:{counter.tables}_expected:{expected_tables}")
+        expected_images = Counter()
+        for table_block in tables:
+            expected_images.update(_table_image_occurrences(table_block["table"]))
+        if counter.table_images != expected_images:
+            problems.append("table_image_occurrences_differ")
 
         source_media: set[str] = set()
         body_media: set[str] = set()
@@ -147,7 +175,7 @@ def audit(source_root: Path, artifact_root: Path, markdown_root: Path) -> dict:
 
                 converted_linked = False
                 if (
-                    asset["kind"] == "image"
+                    asset["kind"] in {"image", "formula_image"}
                     and Path(asset["filename"]).suffix.lower() in {".emf", ".wmf"}
                 ):
                     png_filename = f"{asset_id}-{Path(asset['filename']).name}.png"

@@ -183,6 +183,7 @@ def _render_table(table: TableData, asset_links: dict[str, str]) -> str:
                     "attachment",
                     "alternate_image",
                     "alternate_attachment",
+                    "nested_table",
                 }
                 for part in cell.content
             ):

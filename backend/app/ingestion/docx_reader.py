@@ -1009,7 +1009,7 @@ def _table_data(table_element: etree._Element, report: ExtractionReport) -> Tabl
     # original text/spans; avoiding duplicate tokens keeps JSONL sizes stable.
     for cell in cells:
         if not any(
-            part.kind in {"image", "attachment", "alternate_image", "alternate_attachment"}
+            part.kind in {"image", "attachment", "alternate_image", "alternate_attachment", "nested_table"}
             for part in cell.content
         ):
             cell.content.clear()
