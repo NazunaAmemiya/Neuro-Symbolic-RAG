@@ -170,6 +170,32 @@ indexing. Báo cáo kiểm tra nằm tại `data/derived/chunk_audit.json`.
 
 ## Nguyên tắc xử lý dữ liệu
 
+Chunking sử dụng trực tiếp `blocks.jsonl` và `report.json` của lần ingest đã chuẩn bị.
+Mọi review công thức phải được áp dụng ở bước ingest trước khi sinh chunk. Tham số
+`--formula-reviews` của lệnh sinh chunk chỉ được giữ để tương thích lệnh cũ.
+
+Định dạng chunk phiên bản 3 dùng chung `owned_blocks`, `context_block_ids`,
+`owner_node_id` và `parent_node_ids` trong metadata. Heading cha thuộc node cha;
+chunk con tham chiếu ngữ cảnh qua ID. Bảng/công thức giữ chunk riêng và tham chiếu tối đa
+hai đoạn văn ở mỗi phía trong cùng node, kể cả khi có media xen giữa, cùng heading của
+node sở hữu và các đoạn dẫn ở node cha. Toàn bộ mục truy cập được qua bảng `nodes` trong
+`source_units.json`. Workbook gom các hàng
+liên tiếp theo sheet; chưa tự suy đoán header của từng vùng bảng.
+
+Mỗi thư mục chunk có thêm `source_units.json`, chứa chuỗi block nguyên vẹn và ánh xạ
+chủ sở hữu. Manifest ghi hash của blocks, report và cấu hình chunking. Audit kiểm tra thứ tự, ownership,
+nội dung nguồn và các tham chiếu ngữ cảnh. `failed_documents: 0` xác nhận bảo toàn dữ liệu;
+`indexing_ready` vẫn là `false` cho đến khi có phê duyệt nguồn và cấu hình token budget
+của embedding model. Ngưỡng gom 4.000 ký tự cho biểu mẫu là ngưỡng mềm; đơn vị pháp lý và
+block lớn được giữ nguyên, không cắt theo số ký tự.
+
+`display_text` và `embedding_text` được kiểm tra lại từ payload nguồn. Metadata có thêm
+`embedding_views`: các đoạn tối đa 3.200 ký tự với tối đa 800 ký tự ngữ cảnh, có offset
+để ghép lại đầy đủ nội dung. Đây là biểu diễn trung gian; adapter của embedding model
+vẫn phải kiểm tra token trước khi gửi. Bảng hoặc đơn vị pháp lý gốc không bị thay đổi.
+Các mảnh dài có thể đi qua ranh giới ô; hệ thống phải dùng owner và offset để lấy lại
+nguyên bảng khi retrieve. Chưa tự nhận diện header hoặc cắt bảng theo ý nghĩa của hàng.
+
 ### Nguồn và định danh
 
 Hugging Face chỉ lưu tài liệu Office gốc. Mỗi nguồn được định danh bằng đường dẫn tương

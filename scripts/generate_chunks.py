@@ -13,12 +13,18 @@ if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from backend.app.core.settings import get_settings
+from backend.app.ingestion.chunk_contract import (
+    CHUNK_CONFIG,
+    config_hash,
+    finalize_chunks,
+    snapshot_hash,
+)
+from backend.app.ingestion.chunk_structure import build_structure
 from backend.app.ingestion.chunker import build_chunks
 from backend.app.ingestion.content_chunker import build_content_chunks
-from backend.app.ingestion.formula_reviews import load_formula_reviews
 from backend.app.ingestion.models import SourceFormat, SourceRole
 from backend.app.ingestion.parser import parse_hierarchy
-from backend.app.ingestion.pipeline import prepare_entry_document
+from backend.app.ingestion.prepared_loader import load_prepared
 from backend.app.ingestion.source_catalog import build_source_catalog
 
 
@@ -42,17 +48,14 @@ def main() -> None:
         "--formula-reviews",
         type=Path,
         help=(
-            "Local source-bound formula reviews. When omitted, "
-            "data/derived/formula_reviews.json is used if present."
+            "Deprecated compatibility option. Apply reviews with ingest_documents.py first; "
+            "this command reads prepared artifacts without modifying review status."
         ),
     )
     args = parser.parse_args()
 
-    review_path = args.formula_reviews
-    default_review_path = Path("data/derived/formula_reviews.json")
-    if review_path is None and default_review_path.is_file():
-        review_path = default_review_path
-    formula_reviews = load_formula_reviews(review_path) if review_path else None
+    if args.formula_reviews:
+        print("Formula reviews must already be applied by ingest_documents.py; chunking reads artifacts only.")
 
     entries = build_source_catalog(args.source_dir)
     if args.docx_only:
@@ -70,13 +73,13 @@ def main() -> None:
         )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    prepared = {item["document_id"]: item for item in json.loads(
+        (args.preparation_dir / "manifest.json").read_text(encoding="utf-8")
+    )}
     manifest: list[dict[str, object]] = []
     for entry in entries:
-        document = prepare_entry_document(
-            entry,
-            conversion_dir=args.conversion_dir,
-            formula_reviews=formula_reviews,
-        )
+        item = prepared[entry.source_id]
+        document = load_prepared(args.preparation_dir, item)
         issues = list(document.report.issues)
         hierarchy = None
         if document.source_role is SourceRole.PRIMARY_LEGAL_DOCUMENT:
@@ -91,7 +94,18 @@ def main() -> None:
         relative_dir = Path(entry.package_id) / entry.source_id
         document_dir = args.output_dir / relative_dir
         document_dir.mkdir(parents=True, exist_ok=True)
-        _write_jsonl(document_dir / "chunks.jsonl", [chunk.to_dict() for chunk in chunks])
+        rows, owners = finalize_chunks(document, chunks, hierarchy)
+        _write_jsonl(document_dir / "chunks.jsonl", rows)
+        blocks_path = args.preparation_dir / item["artifact_dir"] / "blocks.jsonl"
+        report_path = args.preparation_dir / item["artifact_dir"] / "report.json"
+        nodes, _ = build_structure(document, hierarchy)
+        _write_json(document_dir / "source_units.json", {
+            "schema_version": 3, "owners": owners, "nodes": nodes,
+            "config": CHUNK_CONFIG,
+            "ordered_blocks": [block.to_dict() for block in document.blocks],
+            "prepared_blocks_sha256": snapshot_hash(blocks_path),
+            "prepared_report_sha256": snapshot_hash(report_path),
+        })
         if hierarchy is not None:
             _write_json(document_dir / "hierarchy.json", hierarchy.to_dict())
         _write_json(
@@ -120,6 +134,10 @@ def main() -> None:
                 "chunk_strategy": chunk_strategy,
                 "chunk_count": len(chunks),
                 "output_dir": relative_dir.as_posix(),
+                "schema_version": 3,
+                "prepared_blocks_sha256": snapshot_hash(blocks_path),
+                "prepared_report_sha256": snapshot_hash(report_path),
+                "chunk_config_sha256": config_hash(),
             }
         )
 

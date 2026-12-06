@@ -181,6 +181,14 @@ def parse_hierarchy(document: SourceDocument) -> tuple[LegalNode, list[Ingestion
             amendment_pending = False
             amended_stack.clear()
 
+    def update_ranges(node: LegalNode) -> int:
+        end = node.end_order
+        for child in node.children:
+            end = max(end, update_ranges(child))
+        node.end_order = end
+        return end
+
+    update_ranges(root)
     _validate_sequences(root, issues)
     return root, issues
 

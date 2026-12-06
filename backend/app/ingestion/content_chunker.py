@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from .chunk_structure import section_level
 from .models import BlockKind, ContentChunk, DocumentBlock, SourceDocument, stable_id
 
 _STANDALONE_KINDS = {BlockKind.TABLE, BlockKind.FORMULA}
@@ -26,16 +27,23 @@ def build_content_chunks(
         pending_size = 0
 
     for block in document.blocks:
+        if section_level(block):
+            flush()
         sheet = block.metadata.get("sheet")
         if sheet and str(sheet) != current_sheet:
             flush()
             current_sheet = str(sheet)
-        if block.kind in _STANDALONE_KINDS:
+        worksheet_row = block.kind is BlockKind.TABLE and "cells" in block.metadata
+        if block.kind in _STANDALONE_KINDS and not worksheet_row:
             flush()
             pending = [block]
             pending_size = len(block.text)
             flush(block.kind.value)
             continue
+        if worksheet_row and pending and pending[-1].kind is not BlockKind.TABLE:
+            flush()
+        if not worksheet_row and pending and "cells" in pending[-1].metadata:
+            flush()
         block_size = len(_chunk_text(block))
         if pending and pending_size + block_size > max_characters:
             flush()
@@ -61,7 +69,7 @@ def _make_chunk(
     package_context = f"Văn bản cha: {document.parent_document_id}\n" if document.parent_document_id else ""
     embedding_text = f"{package_context}Loại nguồn: {role_label}\n{text}".strip()
     metadata: dict[str, object] = {
-        "content_kind": chunk_kind,
+        "content_kind": "worksheet_rows" if all("cells" in block.metadata for block in blocks) else chunk_kind,
         "blocks": [_block_payload(block) for block in blocks],
     }
     if sheet:

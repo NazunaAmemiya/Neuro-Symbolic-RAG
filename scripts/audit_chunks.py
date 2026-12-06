@@ -4,9 +4,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections import Counter
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.app.ingestion.chunk_contract import (
+    CHUNK_CONFIG,
+    config_hash,
+    display_text,
+    embedding_text,
+    embedding_views,
+)
+from backend.app.ingestion.chunk_structure import ancestor_ids, build_structure
+from backend.app.ingestion.chunk_structure import context_ids as expected_context_ids
+from backend.app.ingestion.parser import parse_hierarchy
+from backend.app.ingestion.prepared_loader import load_prepared
 
 
 def main() -> None:
@@ -41,10 +59,87 @@ def audit_chunks(preparation_dir: Path, chunks_dir: Path) -> dict[str, Any]:
             continue
         blocks = _load_jsonl(preparation_dir / source["artifact_dir"] / "blocks.jsonl")
         chunks = _load_jsonl(chunks_dir / chunk_entry["output_dir"] / "chunks.jsonl")
+        if len({chunk["chunk_id"] for chunk in chunks}) != len(chunks):
+            problems.append("duplicate_chunk_ids")
         block_map = {block["block_id"]: block for block in blocks}
         references = Counter(
             block_id for chunk in chunks for block_id in chunk.get("block_ids", [])
         )
+        if chunk_entry.get("schema_version") != 3:
+            problems.append("unsupported_chunk_schema")
+        if chunk_entry.get("schema_version") in {2, 3}:
+            source_path = preparation_dir / source["artifact_dir"] / "blocks.jsonl"
+            if sha256(source_path.read_bytes()).hexdigest() != chunk_entry.get("prepared_blocks_sha256"):
+                problems.append("prepared_snapshot_changed")
+            flattened = [key for chunk in chunks for key in chunk["block_ids"]]
+            if flattened != [block["block_id"] for block in blocks]:
+                problems.append("source_order_differs")
+            units = _load_json(chunks_dir / chunk_entry["output_dir"] / "source_units.json")
+            if chunk_entry.get("schema_version") == 3:
+                report_path = preparation_dir / source["artifact_dir"] / "report.json"
+                if sha256(report_path.read_bytes()).hexdigest() != chunk_entry.get("prepared_report_sha256"):
+                    problems.append("prepared_report_changed")
+                if chunk_entry.get("chunk_config_sha256") != config_hash() or units.get("config") != CHUNK_CONFIG:
+                    problems.append("chunk_config_changed")
+                document = load_prepared(preparation_dir, source)
+                hierarchy = parse_hierarchy(document)[0] if source["source_role"] == "primary_legal_document" else None
+                expected_nodes, expected_owners = build_structure(document, hierarchy)
+                if units.get("nodes") != expected_nodes or units.get("owners") != expected_owners:
+                    problems.append("source_structure_differs")
+            if units.get("ordered_blocks") != blocks:
+                problems.append("canonical_source_differs")
+            positions = {block["block_id"]: index for index, block in enumerate(blocks)}
+            for chunk in chunks:
+                metadata = chunk.get("metadata", {})
+                owned = metadata.get("owned_blocks", [])
+                expected = [block_map[key] for key in chunk["block_ids"] if key in block_map]
+                if owned != expected:
+                    problems.append("owned_payload_differs")
+                if chunk_entry.get("schema_version") == 3 and expected:
+                    canonical_text = display_text(expected)
+                    contexts = metadata.get("context_block_ids", [])
+                    context_value = "\n".join(block_map[key]["text"] for key in contexts if key in block_map)
+                    if chunk.get("display_text") != canonical_text:
+                        problems.append("display_text_differs")
+                    if chunk.get("embedding_text") != embedding_text(source["source_file"], canonical_text, context_value):
+                        problems.append("embedding_text_differs")
+                    if metadata.get("embedding_views") != embedding_views(canonical_text, context_value):
+                        problems.append("embedding_views_differ")
+                    special = _chunk_kind(chunk) in {"table", "formula", "worksheet_rows"}
+                    required = expected_context_ids(document.blocks, expected_nodes, expected_owners,
+                                                    chunk["block_ids"], special)
+                    if contexts != required:
+                        problems.append("surrounding_context_missing")
+                    owner = expected_owners[expected[0]["block_id"]]
+                    if metadata.get("owner_node_id") != owner or chunk.get("owner_node_id") != owner:
+                        problems.append("owner_mismatch")
+                    if metadata.get("parent_node_ids") != ancestor_ids(expected_nodes, owner):
+                        problems.append("ancestor_links_differ")
+                    notes = {key: document.footnotes[key] for block in expected
+                             for key in block.get("footnote_ids", []) if key in document.footnotes}
+                    if metadata.get("footnotes") != notes:
+                        problems.append("footnotes_differ")
+                if any(units["owners"].get(key) != chunk.get("owner_node_id") for key in chunk["block_ids"]):
+                    problems.append("owner_mismatch")
+                context_ids = metadata.get("context_block_ids", [])
+                if any(key not in block_map for key in context_ids):
+                    problems.append("unknown_context")
+                elif metadata.get("context_text") != "\n".join(block_map[key]["text"] for key in context_ids):
+                    problems.append("context_text_differs")
+                if chunk_entry.get("schema_version") == 2 and _chunk_kind(chunk) in {"table", "formula", "worksheet_rows"} and expected:
+                    required_context = set()
+                    for direction, start in [(-1, positions[expected[0]["block_id"]] - 1),
+                                             (1, positions[expected[-1]["block_id"]] + 1)]:
+                        index = start
+                        while 0 <= index < len(blocks):
+                            candidate = blocks[index]
+                            if (units["owners"].get(candidate["block_id"]) != chunk.get("owner_node_id")
+                                    or candidate["kind"] not in {"paragraph", "worksheet"}):
+                                break
+                            required_context.add(candidate["block_id"])
+                            index += direction
+                    if not required_context.issubset(set(context_ids)):
+                        problems.append("surrounding_context_missing")
         missing = sorted(set(block_map) - set(references))
         duplicate = sorted(block_id for block_id, count in references.items() if count != 1)
         extra = sorted(set(references) - set(block_map))
@@ -74,7 +169,7 @@ def audit_chunks(preparation_dir: Path, chunks_dir: Path) -> dict[str, Any]:
         formula_failures = 0
         for block in table_blocks:
             matches = [chunk for chunk in chunks if block["block_id"] in chunk.get("block_ids", [])]
-            if len(matches) != 1 or _chunk_kind(matches[0]) != "table":
+            if len(matches) != 1 or _chunk_kind(matches[0]) not in {"table", "worksheet_rows"}:
                 table_failures += 1
                 continue
             if block.get("text") and block["text"] not in matches[0].get("display_text", ""):
@@ -186,6 +281,8 @@ def audit_chunks(preparation_dir: Path, chunks_dir: Path) -> dict[str, Any]:
         + int(bool(manifest_extras)),
         "extra_chunk_manifest_documents": manifest_extras,
         "scope": "exact block/table/formula/form-link coverage; not semantic legal validation",
+        "indexing_ready": False,
+        "indexing_notice": "Requires human source approval and an embedding-model token budget; preservation PASS alone is insufficient.",
     }
     return {"summary": summary, "results": results}
 
@@ -196,7 +293,8 @@ def _chunk_kind(chunk: dict[str, Any]) -> str | None:
 
 
 def _chunk_block_payload(chunk: dict[str, Any], block_id: str) -> dict[str, Any] | None:
-    for block in chunk.get("metadata", {}).get("blocks", []):
+    metadata = chunk.get("metadata", {})
+    for block in metadata.get("owned_blocks", metadata.get("blocks", [])):
         if block.get("block_id") == block_id:
             return block
     return None

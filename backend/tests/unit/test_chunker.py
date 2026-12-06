@@ -24,10 +24,10 @@ def test_point_chunks_include_parent_preamble() -> None:
     chunks = build_chunks(document, root)
 
     assert not [issue for issue in issues if issue.severity.value == "error"]
-    assert len(chunks) == 2
-    assert chunks[0].display_text == "Nội dung thứ nhất."
-    assert "Điều 1" in chunks[0].embedding_text
-    assert "Khoản 1" in chunks[0].embedding_text
+    point_chunks = [chunk for chunk in chunks if chunk.level.value == "point"]
+    assert len(point_chunks) == 2
+    assert point_chunks[0].display_text == "a) Nội dung thứ nhất."
+    assert all(len(chunk.block_ids) == 1 for chunk in point_chunks)
 
 
 def test_legal_chunks_cover_every_block_and_isolate_tables() -> None:
@@ -54,8 +54,10 @@ def test_legal_chunks_cover_every_block_and_isolate_tables() -> None:
     covered = [block_id for chunk in chunks for block_id in chunk.block_ids]
     assert sorted(covered) == sorted(block.block_id for block in document.blocks)
     table_chunk = next(chunk for chunk in chunks if chunk.metadata["chunk_kind"] == "table")
-    assert table_chunk.block_ids == ["clause", "table"]
-    assert table_chunk.metadata["table"]["cells"][0]["text"] == "A"
+    assert table_chunk.block_ids == ["table"]
+    assert [key for chunk in chunks for key in chunk.block_ids] == [
+        "article", "intro", "clause", "table"
+    ]
 
 
 def test_heading_only_leaf_is_covered() -> None:
@@ -69,4 +71,4 @@ def test_heading_only_leaf_is_covered() -> None:
 
     assert len(chunks) == 1
     assert chunks[0].block_ids == [document.blocks[0].block_id]
-    assert chunks[0].metadata["chunk_kind"] == "heading"
+    assert chunks[0].metadata["chunk_kind"] == "text"

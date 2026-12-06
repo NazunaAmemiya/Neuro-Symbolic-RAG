@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -15,6 +16,9 @@ from backend.app.core.settings import get_settings
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--revision", help="Pin the dataset commit used by coverage audits.")
+    args = parser.parse_args()
     settings = get_settings()
     if not settings.hf_repo_id:
         raise SystemExit("Set HF_REPO_ID (or legacy REPO_ID) in .env before syncing.")
@@ -24,6 +28,7 @@ def main() -> None:
     snapshot_download(
         repo_id=settings.hf_repo_id,
         repo_type="dataset",
+        revision=args.revision,
         token=settings.hf_token,
         local_dir=target_dir,
         allow_patterns=["Bidding_Law/**"],

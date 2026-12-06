@@ -75,6 +75,25 @@ Parsing runs over normalized structured blocks, not generated Markdown.
 
 ## Chunk contract
 
+Version 3 consumes the prepared snapshot directly. Chunk generation does not call the
+Office extractors again. Source blocks remain ordered in `source_units.json`; each block
+has exactly one owner, while context references may be reused across chunks. Both legal
+and content strategies serialize `owned_blocks`, `owner_node_id`, `context_block_ids`,
+`context_text`, and `parent_node_ids`. Parent headings are owned by their parent nodes.
+Legal chunks preserve contiguous source runs; tables/formulas receive separate chunks
+and reference up to two explanatory paragraphs on each side across media, their owner
+heading, and ancestor preambles. Form section nodes are stored explicitly with parents.
+Long legal units
+are retained intact in the canonical source; embedding token limits remain a separate
+configuration decision. XLSX rows are grouped within sheet boundaries, with sheet metadata
+retained as context; semantic table/header inference is not currently automatic.
+
+The audit verifies blocks/report/config hashes, canonical payload, global block order,
+ownership, display text, embedding text/views, and context references. Character views
+retain complete offsets (3,200 characters plus 800 characters of context); the model
+adapter must still enforce token limits. Preservation success is reported separately from indexing readiness;
+human approval and a model-specific embedding budget are still required.
+
 A chunk contains the leaf provision text plus necessary parent context, source/amended
 scope, semantic labels, source block IDs, asset IDs, and source order range. Tables,
 formula placeholders, footnotes, and attachment references remain attached to the legal

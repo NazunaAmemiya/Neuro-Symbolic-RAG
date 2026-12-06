@@ -77,7 +77,7 @@ def test_workbook_is_prepared_without_downstream_processing(tmp_path) -> None:
     payload = next(
         block
         for block in formula_chunk.metadata["blocks"]
-        if block["block_id"] in formula_chunk.block_ids
+        if any(cell["coordinate"] == "C3" for cell in block["metadata"].get("cells", []))
     )
     assert next(cell for cell in payload["metadata"]["cells"] if cell["coordinate"] == "C3")[
         "formula"
