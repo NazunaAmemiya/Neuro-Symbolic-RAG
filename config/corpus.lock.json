@@ -1,0 +1,7 @@
+{
+  "repo_id": "AmemiyaNazuna/Bidding_Law",
+  "revision": "c84fbcc2056a52d8d393d9d87f188f9ef017b3c9",
+  "office_files": 211,
+  "corpus_sha256": "e1e8f04dcb68ce97de14646149965a357d2b86955ef96777aed4c780331656a5",
+  "note": "Bỏ qua tệp khóa Office bắt đầu bằng ~$ trong dataset."
+}

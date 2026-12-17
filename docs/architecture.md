@@ -19,10 +19,11 @@ Hugging Face source tree
 
 `data/source_packages/`, `data/derived/`, `data/artifacts/`, and `data/runtime/` are
 intentionally ignored.
-Hugging Face can
-be used as a private, read-only corpus distribution channel through
-`scripts/sync_source_documents.py`. Qdrant, Neo4j, session storage, API, generation,
-and frontend are deliberately not implemented yet.
+Hugging Face là nguồn Office đọc qua `scripts/sync_source_documents.py`, được
+ghim revision và hash tại `config/corpus.lock.json`. Baseline Jina + BM25 tạo
+chỉ mục Qdrant local hoặc Qdrant Docker và có thể thử generation bằng DeepSeek
+với khóa giữ ngoài repo. Neo4j, quản lý phiên, API và frontend chưa thuộc
+baseline hiện tại.
 
 The local command accepts an explicit mock corpus without changing shared settings:
 

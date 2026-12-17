@@ -1,0 +1,96 @@
+{
+  "scope": "Chỉ gói 01_2024_TT-BKHDT; câu hỏi về tên và phạm vi biểu mẫu, không kiểm tra hiệu lực pháp lý",
+  "status": "draft_auto_selected_requires_human_review",
+  "questions": [
+    {
+      "id": "q01",
+      "question": "Thông tư 01/2024/TT-BKHĐT ban hành mẫu hồ sơ mời thầu xây lắp qua mạng một giai đoạn một túi hồ sơ nào?",
+      "expected_chunk_ids": [
+        "43069c5a50bbc2c82f62c248"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc",
+      "expected_answer": "MẪU SỐ 3A"
+    },
+    {
+      "id": "q02",
+      "question": "Mẫu nào dùng cho hồ sơ mời thầu xây lắp qua mạng một giai đoạn hai túi hồ sơ theo Thông tư 01/2024?",
+      "expected_chunk_ids": [
+        "121b968643494553c6193ccb"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3B.doc",
+      "expected_answer": "MẪU SỐ 3B"
+    },
+    {
+      "id": "q03",
+      "question": "Hồ sơ mời sơ tuyển xây lắp qua mạng là Mẫu số mấy?",
+      "expected_chunk_ids": [
+        "c56bc03fe37150356ce9a9f2"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3C.doc",
+      "expected_answer": "MẪU SỐ 3C"
+    },
+    {
+      "id": "q04",
+      "question": "Mẫu hồ sơ mời thầu mua sắm hàng hóa qua mạng một giai đoạn một túi hồ sơ là mẫu nào?",
+      "expected_chunk_ids": [
+        "8419b02c4f8134f3ed58b78e"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 4A.docx",
+      "expected_answer": "MẪU SỐ 4A"
+    },
+    {
+      "id": "q05",
+      "question": "Mẫu hồ sơ mời thầu mua sắm hàng hóa qua mạng một giai đoạn hai túi hồ sơ là mẫu nào?",
+      "expected_chunk_ids": [
+        "7cbe2afc09facd393209a21f"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 4B.docx",
+      "expected_answer": "MẪU SỐ 4B"
+    },
+    {
+      "id": "q06",
+      "question": "Với dịch vụ phi tư vấn qua mạng một giai đoạn một túi hồ sơ, thông tư có mẫu hồ sơ mời thầu nào?",
+      "expected_chunk_ids": [
+        "f6c42e11caebe990c9e73dc2"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 5A.docx",
+      "expected_answer": "MẪU SỐ 5A"
+    },
+    {
+      "id": "q07",
+      "question": "Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng dùng Mẫu số nào?",
+      "expected_chunk_ids": [
+        "902d43a8448ddb1e2329e4f5"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 6B.doc",
+      "expected_answer": "MẪU SỐ 6B"
+    },
+    {
+      "id": "q08",
+      "question": "Mua thuốc qua mạng theo phương thức một giai đoạn một túi hồ sơ dùng mẫu hồ sơ mời thầu số nào?",
+      "expected_chunk_ids": [
+        "e660bdbb02cfc957e8f47711"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 7A.doc",
+      "expected_answer": "MẪU SỐ 7A"
+    },
+    {
+      "id": "q09",
+      "question": "Mẫu báo cáo đánh giá hồ sơ dự thầu qua mạng cho gói dịch vụ tư vấn có số hiệu gì?",
+      "expected_chunk_ids": [
+        "14b51f7229f415f077428280"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 8D.doc",
+      "expected_answer": "MẪU SỐ 8D"
+    },
+    {
+      "id": "q10",
+      "question": "Tên đầy đủ của mẫu kế hoạch tổng thể lựa chọn nhà thầu là gì?",
+      "expected_chunk_ids": [
+        "26f1c3e7ee4e541755ab616d"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 1-2.doc",
+      "expected_answer": "MẪU KẾ HOẠCH TỔNG THỂ LỰA CHỌN NHÀ THẦU, KẾ HOẠCH LỰA CHỌN NHÀ THẦU"
+    }
+  ]
+}

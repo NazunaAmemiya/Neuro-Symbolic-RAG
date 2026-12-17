@@ -87,6 +87,11 @@ HF_REPO_ID=AmemiyaNazuna/Bidding_Law
 HF_TOKEN=
 ```
 
+`config/corpus.lock.json` đã ghim repo, commit Hugging Face và hash của 211 file
+Office hợp lệ. Nếu không đặt `HF_REPO_ID`, lệnh đồng bộ dùng repo trong lock;
+file khóa Office bắt đầu bằng `~$` được bỏ qua. Script sẽ dừng nếu bản local
+khác số file hoặc hash đã ghim. Đổi corpus cần cập nhật lock và chạy lại pipeline.
+
 Cài dependency bằng Python 3.11:
 
 ```powershell
@@ -167,6 +172,15 @@ uv run pytest
 
 `audit_chunks.py` phải trả về `failed_documents: 0` trước khi chuyển sang embedding hoặc
 indexing. Báo cáo kiểm tra nằm tại `data/derived/chunk_audit.json`.
+
+## Baseline truy xuất
+
+`compose.yaml` tạo Qdrant riêng của dự án trên cổng `127.0.0.1:6335`. Dữ liệu
+container nằm trong `data/runtime/qdrant-server/`, không đưa lên GitHub. Sau khi
+clone, đồng bộ corpus theo lock và sinh lại chunks bằng các lệnh trên, xem
+`docs/hybrid-baseline.md` để lập chỉ mục Jina + BM25, chạy 10 câu hỏi mẫu và
+thử sinh câu trả lời. DeepSeek dùng khóa từ file bên ngoài repo; lệnh mặc định
+chỉ trả căn cứ ứng viên. SeaweedFS và Neo4j chưa thuộc runtime của baseline này.
 
 ## Nguyên tắc xử lý dữ liệu
 
