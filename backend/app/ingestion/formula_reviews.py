@@ -11,8 +11,9 @@ from pathlib import Path
 class FormulaReview:
     source_sha256: str
     content_sha256: str
-    latex: str
+    latex: str | None
     reviewer: str
+    review_kind: str
 
 
 class FormulaReviewIndex:
@@ -40,8 +41,15 @@ def load_formula_reviews(path: Path) -> FormulaReviewIndex:
         content_hash = item.get("content_sha256")
         latex = item.get("latex")
         reviewer = item.get("reviewer")
-        if not all(isinstance(value, str) and value.strip() for value in (latex, reviewer)):
-            raise ValueError("A reviewed formula needs nonempty latex and reviewer")
+        review_kind = item.get("review_kind", "transcription")
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("A formula review needs a reviewer")
+        if review_kind not in {"transcription", "visual_confirmation"}:
+            raise ValueError(f"Unsupported formula review kind: {review_kind}")
+        if review_kind == "transcription" and (not isinstance(latex, str) or not latex.strip()):
+            raise ValueError("A transcription review needs nonempty latex")
+        if latex is not None and (not isinstance(latex, str) or not latex.strip()):
+            raise ValueError("Formula latex must be nonempty text or null")
         if not all(
             isinstance(value, str)
             and len(value) == 64
@@ -49,5 +57,8 @@ def load_formula_reviews(path: Path) -> FormulaReviewIndex:
             for value in (source_hash, content_hash)
         ):
             raise ValueError("Formula review hashes must be lowercase SHA-256 digests")
-        reviews.append(FormulaReview(source_hash, content_hash, latex.strip(), reviewer.strip()))
+        reviews.append(FormulaReview(
+            source_hash, content_hash, latex.strip() if latex else None,
+            reviewer.strip(), review_kind,
+        ))
     return FormulaReviewIndex(reviews)

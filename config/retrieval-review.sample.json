@@ -1,0 +1,24 @@
+{
+  "scope": "Mẫu số 3A của Thông tư 01/2024/TT-BKHĐT; đánh giá truy xuất, không kết luận hiệu lực pháp lý",
+  "status": "draft_source_checked",
+  "questions": [
+    {
+      "id": "form_title",
+      "question": "Mẫu số 3A của Thông tư 01/2024/TT-BKHĐT là mẫu hồ sơ gì?",
+      "expected_chunk_ids": ["43069c5a50bbc2c82f62c248"],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc"
+    },
+    {
+      "id": "evaluation_table",
+      "question": "Bảng tiêu chuẩn đánh giá về năng lực và kinh nghiệm của Mẫu số 3A gồm những tiêu chí nào?",
+      "expected_chunk_ids": ["e0ff1331c42ca118f84d0bd3"],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc"
+    },
+    {
+      "id": "technical_score_formula",
+      "question": "Công thức tính điểm kỹ thuật của tiêu chuẩn tổng quát Sj trong Mẫu số 3A là gì?",
+      "expected_chunk_ids": ["879ea4fe47c92b86a33e75e5"],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc"
+    }
+  ]
+}

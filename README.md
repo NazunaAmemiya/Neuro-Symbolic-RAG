@@ -109,10 +109,19 @@ Hai lệnh trên tạo đầy đủ dữ liệu cần thiết để kiểm tra:
 
 ```text
 data/source_packages/       tài liệu Office gốc từ Hugging Face
+data/reference/legal_status/ hai bảng hiệu lực được rà soát thủ công, lưu local
 data/derived/conversions/   DOCX chuyển đổi và *.conversion.json
 data/derived/markdown/      Markdown và media đi kèm
+data/derived/chunks/        chunks và manifest
+data/derived/audits/        kết quả audit, chia theo loại dữ liệu
 data/artifacts/             blocks.jsonl, report.json và validation_summary.json
+data/runtime/               Qdrant, index và trạng thái chạy local
+data/tooling/               Python/cache/venv công cụ local
 ```
+
+Hai workbook trong `data/reference/legal_status/` không nằm trên GitHub. JSON trạng thái
+phái sinh được tạo bằng `uv run python scripts/convert_vbpl_status.py`. Registry xác nhận
+công thức theo hash nguồn được chia sẻ tại `config/formula_reviews.json`.
 
 Mỗi file `.doc` được chuyển sang một DOCX có tên dựa trên SHA-256 của nguồn. Đường dẫn
 conversion tương ứng được ghi tại `metadata.converted_docx` trong `report.json`.
@@ -127,7 +136,7 @@ uv run python scripts/audit_formulas.py
 uv run pytest
 ```
 
-Các báo cáo audit được lưu dưới `data/derived/`. Kết quả đạt yêu cầu kỹ thuật có nghĩa là
+Các báo cáo audit được lưu dưới `data/derived/audits/`. Kết quả đạt yêu cầu kỹ thuật có nghĩa là
 đường dẫn nguồn, hash, block, bảng, media và công thức đã được bảo toàn theo phạm vi của
 từng audit; kết quả này không thay thế bước kiểm tra trực quan hoặc xác minh nội dung pháp
 lý.
@@ -163,15 +172,15 @@ artifacts đã xác nhận và tiến hành chunking:
 
 ```powershell
 uv run python scripts/curate_formula_reviews.py
-uv run python scripts/ingest_documents.py --formula-reviews data/derived/formula_reviews.json
-uv run python scripts/audit_formulas.py --formula-reviews data/derived/formula_reviews.json
-uv run python scripts/generate_chunks.py --formula-reviews data/derived/formula_reviews.json
+uv run python scripts/ingest_documents.py --formula-reviews config/formula_reviews.json
+uv run python scripts/audit_formulas.py --formula-reviews config/formula_reviews.json
+uv run python scripts/generate_chunks.py
 uv run python scripts/audit_chunks.py
 uv run pytest
 ```
 
 `audit_chunks.py` phải trả về `failed_documents: 0` trước khi chuyển sang embedding hoặc
-indexing. Báo cáo kiểm tra nằm tại `data/derived/chunk_audit.json`.
+indexing. Báo cáo kiểm tra nằm tại `data/derived/audits/chunks/chunk_audit.json`.
 
 ## Baseline truy xuất
 

@@ -6,23 +6,22 @@ from pathlib import Path
 PACKAGE = "01_2024_TT-BKHDT"
 
 
-def load_rows(chunks_root: Path, package: str):
+def load_entries(chunks_root: Path, package: str | None):
     manifest = json.loads((chunks_root / "manifest.json").read_text(encoding="utf-8"))
-    entries = [item for item in manifest if item["package_id"] == package]
+    entries = [item for item in manifest if package is None or item["package_id"] == package]
     if not entries:
         raise ValueError(f"Package not found: {package}")
-    rows = []
-    nodes_by_document = {}
-    for entry in entries:
-        document_dir = chunks_root / entry["output_dir"]
-        nodes_by_document[entry["document_id"]] = json.loads(
-            (document_dir / "source_units.json").read_text(encoding="utf-8"))["nodes"]
-        with (document_dir / "chunks.jsonl").open(encoding="utf-8") as stream:
-            for line in stream:
-                row = json.loads(line)
-                if row["display_text"].strip():
-                    rows.append(row)
-    return entries, rows, nodes_by_document
+    return entries
+
+
+def iter_document_rows(chunks_root: Path, entry: dict):
+    document_dir = chunks_root / entry["output_dir"]
+    nodes = json.loads((document_dir / "source_units.json").read_text(encoding="utf-8"))["nodes"]
+    with (document_dir / "chunks.jsonl").open(encoding="utf-8") as stream:
+        for line in stream:
+            row = json.loads(line)
+            if row["display_text"].strip():
+                yield row, nodes
 
 
 def breadcrumb(row: dict, nodes: dict) -> str:

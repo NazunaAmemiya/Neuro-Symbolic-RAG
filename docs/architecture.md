@@ -1,4 +1,4 @@
-# Architecture: ingestion milestone
+# Kiến trúc pipeline dữ liệu
 
 The repository now exposes preparation and chunking as separate reproducible phases:
 
@@ -17,24 +17,14 @@ Hugging Face source tree
       appendix/form      → parent-linked content chunks
 ```
 
-`data/source_packages/`, `data/derived/`, `data/artifacts/`, and `data/runtime/` are
-intentionally ignored.
+`data/source_packages/`, `data/reference/`, `data/derived/`, `data/artifacts/`, and
+`data/runtime/` hold local inputs or generated data and are ignored by Git.
 Hugging Face là nguồn Office đọc qua `scripts/sync_source_documents.py`, được
 ghim revision và hash tại `config/corpus.lock.json`. Baseline Jina + BM25 tạo
 chỉ mục Qdrant local hoặc Qdrant Docker và có thể thử generation bằng DeepSeek
 với khóa giữ ngoài repo. Neo4j, quản lý phiên, API và frontend chưa thuộc
 baseline hiện tại.
 
-The local command accepts an explicit mock corpus without changing shared settings:
-
-```powershell
-python scripts/ingest_documents.py `
-  --source-dir data_old/source_docs `
-  --output-dir data/artifacts `
-  --docx-only
-```
-
-`data_old/` and `ingestion_old/` are local comparison inputs and are ignored by Git.
 See `docs/ingestion-design.md` for the corpus audit and fidelity rules.
 
 ## Source identity and routing

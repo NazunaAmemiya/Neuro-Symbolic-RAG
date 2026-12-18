@@ -561,7 +561,10 @@ def _materialize_media(
             if kind is AssetKind.FORMULA_IMAGE:
                 review = formula_reviews.get(source_hash, content_hash) if formula_reviews else None
                 if review:
-                    asset.metadata["reviewed_latex"] = review.latex
+                    asset.metadata["review_status"] = "reviewed_visual"
+                    asset.metadata["review_kind"] = review.review_kind
+                    if review.latex:
+                        asset.metadata["reviewed_latex"] = review.latex
                     asset.metadata["reviewer"] = review.reviewer
                     report.formula_reviewed_count += 1
                 asset.metadata["ocr_status"] = "not_run"
@@ -639,9 +642,10 @@ def _materialize_media(
                             "source_type": "image",
                             "review_status": (
                                 "reviewed_visual"
-                                if asset.metadata.get("reviewed_latex")
+                                if asset.metadata.get("review_status") == "reviewed_visual"
                                 else "unverified"
                             ),
+                            "review_kind": asset.metadata.get("review_kind"),
                             "ocr_status": asset.metadata.get("ocr_status", "not_run"),
                             "ocr_candidate_latex": asset.metadata.get("ocr_candidate_latex"),
                             "reviewed_latex": asset.metadata.get("reviewed_latex"),

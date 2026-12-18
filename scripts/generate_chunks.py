@@ -19,6 +19,7 @@ from backend.app.ingestion.chunk_contract import (
     finalize_chunks,
     snapshot_hash,
 )
+from backend.app.ingestion.chunk_metadata import load_validity_registry
 from backend.app.ingestion.chunk_structure import build_structure
 from backend.app.ingestion.chunker import build_chunks
 from backend.app.ingestion.content_chunker import build_content_chunks
@@ -52,7 +53,17 @@ def main() -> None:
             "this command reads prepared artifacts without modifying review status."
         ),
     )
+    parser.add_argument(
+        "--validity-registry",
+        type=Path,
+        default=Path("data/derived/legal_status/vbpl_status.json"),
+        help="Curated document validity JSON; unmatched documents receive unknown status.",
+    )
     args = parser.parse_args()
+    validity_registry = load_validity_registry(args.validity_registry)
+    validity_registry_hash = (
+        snapshot_hash(args.validity_registry) if args.validity_registry.is_file() else None
+    )
 
     if args.formula_reviews:
         print("Formula reviews must already be applied by ingest_documents.py; chunking reads artifacts only.")
@@ -94,7 +105,7 @@ def main() -> None:
         relative_dir = Path(entry.package_id) / entry.source_id
         document_dir = args.output_dir / relative_dir
         document_dir.mkdir(parents=True, exist_ok=True)
-        rows, owners = finalize_chunks(document, chunks, hierarchy)
+        rows, owners = finalize_chunks(document, chunks, hierarchy, validity_registry)
         _write_jsonl(document_dir / "chunks.jsonl", rows)
         blocks_path = args.preparation_dir / item["artifact_dir"] / "blocks.jsonl"
         report_path = args.preparation_dir / item["artifact_dir"] / "report.json"
@@ -102,6 +113,8 @@ def main() -> None:
         _write_json(document_dir / "source_units.json", {
             "schema_version": 3, "owners": owners, "nodes": nodes,
             "config": CHUNK_CONFIG,
+            "document_admin": rows[0].get("admin", {}) if rows else {},
+            "validity_registry_sha256": validity_registry_hash,
             "ordered_blocks": [block.to_dict() for block in document.blocks],
             "prepared_blocks_sha256": snapshot_hash(blocks_path),
             "prepared_report_sha256": snapshot_hash(report_path),
@@ -119,6 +132,7 @@ def main() -> None:
                 "source_hash": entry.source_hash,
                 "chunk_strategy": chunk_strategy,
                 "chunk_count": len(chunks),
+                "validity_registry_sha256": validity_registry_hash,
                 "issues": [issue.to_dict() for issue in issues],
                 "validation_notice": (
                     "Generated locally; chunks are not validated legal ground truth."
@@ -138,6 +152,7 @@ def main() -> None:
                 "prepared_blocks_sha256": snapshot_hash(blocks_path),
                 "prepared_report_sha256": snapshot_hash(report_path),
                 "chunk_config_sha256": config_hash(),
+                "validity_registry_sha256": validity_registry_hash,
             }
         )
 

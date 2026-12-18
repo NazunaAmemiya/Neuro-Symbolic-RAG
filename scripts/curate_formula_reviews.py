@@ -168,7 +168,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--artifact-dir", type=Path, default=Path("data/artifacts"))
     parser.add_argument(
-        "--reviews", type=Path, default=Path("data/derived/formula_reviews.json")
+        "--reviews", type=Path, default=Path("config/formula_reviews.json")
     )
     args = parser.parse_args()
     print(f"review_records={curate(args.artifact_dir, args.reviews)}")

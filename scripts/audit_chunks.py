@@ -21,6 +21,7 @@ from backend.app.ingestion.chunk_contract import (
     embedding_text,
     embedding_views,
 )
+from backend.app.ingestion.chunk_context import breadcrumb
 from backend.app.ingestion.chunk_structure import ancestor_ids, build_structure
 from backend.app.ingestion.chunk_structure import context_ids as expected_context_ids
 from backend.app.ingestion.parser import parse_hierarchy
@@ -32,7 +33,7 @@ def main() -> None:
     parser.add_argument("--preparation-dir", type=Path, default=Path("data/artifacts"))
     parser.add_argument("--chunks-dir", type=Path, default=Path("data/derived/chunks"))
     parser.add_argument(
-        "--output", type=Path, default=Path("data/derived/chunk_audit.json")
+        "--output", type=Path, default=Path("data/derived/audits/chunks/chunk_audit.json")
     )
     args = parser.parse_args()
     report = audit_chunks(args.preparation_dir, args.chunks_dir)
@@ -99,20 +100,27 @@ def audit_chunks(preparation_dir: Path, chunks_dir: Path) -> dict[str, Any]:
                     canonical_text = display_text(expected)
                     contexts = metadata.get("context_block_ids", [])
                     context_value = "\n".join(block_map[key]["text"] for key in contexts if key in block_map)
+                    owner = expected_owners[expected[0]["block_id"]]
+                    expected_path = breadcrumb(chunk, expected_nodes, owner)
                     if chunk.get("display_text") != canonical_text:
                         problems.append("display_text_differs")
-                    if chunk.get("embedding_text") != embedding_text(source["source_file"], canonical_text, context_value):
+                    if chunk.get("embedding_text") != embedding_text(source["source_file"], canonical_text, context_value, expected_path):
                         problems.append("embedding_text_differs")
-                    if metadata.get("embedding_views") != embedding_views(canonical_text, context_value):
+                    if metadata.get("embedding_views") != embedding_views(
+                        canonical_text, context_value, expected_path,
+                        size=CHUNK_CONFIG["embedding_view_characters"],
+                        context_characters=CHUNK_CONFIG["embedding_context_characters"],
+                    ):
                         problems.append("embedding_views_differ")
                     special = _chunk_kind(chunk) in {"table", "formula", "worksheet_rows"}
                     required = expected_context_ids(document.blocks, expected_nodes, expected_owners,
                                                     chunk["block_ids"], special)
                     if contexts != required:
                         problems.append("surrounding_context_missing")
-                    owner = expected_owners[expected[0]["block_id"]]
                     if metadata.get("owner_node_id") != owner or chunk.get("owner_node_id") != owner:
                         problems.append("owner_mismatch")
+                    if metadata.get("breadcrumb") != expected_path:
+                        problems.append("breadcrumb_differs")
                     if metadata.get("parent_node_ids") != ancestor_ids(expected_nodes, owner):
                         problems.append("ancestor_links_differ")
                     notes = {key: document.footnotes[key] for block in expected

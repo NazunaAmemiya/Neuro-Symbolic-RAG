@@ -73,7 +73,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-dir", type=Path, default=Path(settings.source_docs_dir))
     parser.add_argument("--artifact-dir", type=Path, default=Path(settings.ingest_artifacts_dir))
-    parser.add_argument("--output", type=Path, default=Path("data/derived/hf_coverage.json"))
+    parser.add_argument(
+        "--output", type=Path,
+        default=Path("data/derived/audits/huggingface/hf_coverage.json"),
+    )
     parser.add_argument("--revision", help="Pin a Hugging Face dataset commit SHA.")
     args = parser.parse_args()
     if not settings.hf_repo_id:

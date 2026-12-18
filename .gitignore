@@ -17,10 +17,11 @@ data/artifacts/*
 !data/artifacts/.gitkeep
 data/runtime/*
 !data/runtime/.gitkeep
+data/tooling/
 
-# Temporary local corpus and legacy comparison material
-data_old/
-ingestion_old/
+# Private reference inputs and generated local review artifacts
+data/reference/*
+!data/reference/.gitkeep
 
 # Runtime data: never version database or container volumes
 *.db

@@ -76,3 +76,66 @@ chưa phải kết quả đánh giá mô hình sinh trên cả bộ 10 câu.
 Nguồn Office vẫn ở Hugging Face. SeaweedFS chỉ thêm khi nhóm cần kho S3
 local. SQLite dùng cho lịch sử chat khi có quản lý phiên; Neo4j chờ thiết kế
 KG. Compose dự án thực tập cũ không được khởi động bởi lệnh ở đây.
+
+## Kiểm tra đầu vào và mở rộng chỉ mục
+
+Sau khi sinh chunk, chạy báo cáo đầu vào embedding:
+
+```powershell
+.venv\Scripts\python.exe scripts/audit_embedding_inputs.py
+```
+
+Báo cáo local ở `data/derived/baseline/embedding_input_audit.json` cho biết số
+view, độ dài ký tự và những bảng, hàng Excel bị chia ra nhiều view. Số ký tự
+không phải số token của Jina. Adapter gửi `truncate: false`, nên khi Ollama
+chạy, input vượt giới hạn model sẽ báo lỗi thay vì bị cắt ngầm. Cần thử truy
+xuất riêng các bảng và biểu mẫu bị chia view trước khi coi index toàn corpus
+đạt yêu cầu.
+
+Có thể thêm `--probe-ollama` khi Ollama đang chạy để gửi view dài nhất của
+mỗi loại chunk với `truncate: false`. Lần đo local hiện tại: 32.375 view từ
+30.664 chunk; 299 chunk bảng và 64 chunk hàng Excel trải qua nhiều view.
+Năm view dài nhất theo loại đều được model chấp nhận và trả vector 1.024 chiều.
+Kết quả này xác nhận mẫu đầu vào, chưa xác nhận toàn bộ 32.375 view hoặc chất
+lượng truy xuất bảng.
+
+Indexer mặc định gửi tối đa 16 view trong một request. Có thể giảm bằng
+`--embedding-batch-size 8` (hoặc số nhỏ hơn) khi máy thiếu RAM/VRAM. Nếu
+Ollama từ chối một batch vì giới hạn tải, adapter chia đôi batch và giữ nguyên
+thứ tự vector. Nếu chỉ một view vẫn bị từ chối, lệnh dừng: khi đó phải xử lý
+độ dài của view đó, chứ giảm kích thước batch không giúp được. Ollama vẫn được
+gọi với `truncate: false` để không cắt mất nội dung mà không báo.
+
+Có thể index một số nguồn đã chọn để đánh giá bảng và công thức trước khi chạy
+toàn corpus. `--source-file` nhận đường dẫn tương đối ghi trong chunk manifest
+và có thể lặp lại cho nhiều nguồn. Dùng `--runtime-dir` riêng cho mẫu đánh giá.
+
+Ví dụ index Mẫu 3A và so sánh ba cách tìm trên tập câu hỏi nháp:
+
+```powershell
+.venv\Scripts\python.exe scripts/hybrid_baseline.py index `
+  --package 01_2024_TT-BKHDT `
+  --source-file 'Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc' `
+  --embedding-batch-size 8 --runtime-dir data/runtime/embedding_form_review
+.venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate `
+  --runtime-dir data/runtime/embedding_form_review `
+  --retrieval-mode content --search-strategy hybrid `
+  --evaluation config/retrieval-review.sample.json
+```
+
+Lần chạy local trên mẫu này ghi 197 vector nội dung từ 152 chunk không rỗng.
+Với ba câu hỏi đã chỉ ra chunk nguồn: dense và hybrid tìm cả ba trong top 5,
+nhưng chỉ câu hỏi tên mẫu đúng ở top 1. Bảng và công thức \(S_j\) đứng thứ 3;
+BM25 chỉ tìm 2/3 trong top 5. Riêng câu hỏi \(S_j\), công thức \(T\) đứng đầu
+trong kết quả hybrid. Đây là lỗi thứ hạng cần đánh giá thêm trên nhiều biểu
+mẫu trước khi điều chỉnh. `--retrieval-mode content` bỏ hồ sơ tiêu đề khỏi danh
+sách căn cứ; chế độ `mixed` vẫn có thể đưa hồ sơ lên trước đoạn trả lời.
+
+Để lập chỉ mục toàn bộ package, thêm `--all-packages` vào lệnh `index` và dùng
+runtime riêng. Lệnh này có thể tốn nhiều thời gian và dung lượng; baseline một
+package ở trên vẫn là phép thử nhanh. Indexer tạo collection mang mã phiên bản,
+kiểm tra số điểm đã ghi, rồi mới thay `index.json` để lệnh `ask` đọc index mới.
+Collection cũ vẫn còn để có thể quay lại. Nếu lần index bị lỗi, collection đang
+dùng không bị xóa; collection dở dang cần được kiểm tra hoặc dọn thủ công trước
+khi chạy lại cùng dữ liệu và model. Hiện chưa chuyển Qdrant alias; `index.json`
+là con trỏ của script local.

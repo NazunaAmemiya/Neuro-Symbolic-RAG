@@ -65,6 +65,36 @@ def ancestor_ids(nodes, owner):
     return result
 
 
+def structure_metadata(nodes, owner, labels=None):
+    """Expose old-project style provision fields without replacing the node tree."""
+    kind_to_field = {
+        "part": "part", "chapter": "chapter", "section": "section",
+        "article": "article", "clause": "clause", "point": "point",
+    }
+    chain = [*ancestor_ids(nodes, owner), owner]
+    result = {}
+    for node_id in chain:
+        node = nodes[node_id]
+        kind = node.get("kind")
+        field = kind_to_field.get(kind)
+        if not field:
+            continue
+        label = (labels or {}).get(kind) or node.get("label")
+        title = node.get("title") or ""
+        result[f"{field}_id"] = node_id
+        result[f"{field}_label"] = label
+        if field != "point":
+            result[f"{field}_title"] = title
+    for field in ("part", "chapter", "section", "article", "clause", "point"):
+        result.setdefault(f"{field}_id", None)
+        result.setdefault(f"{field}_label", None)
+        if field != "point":
+            result.setdefault(f"{field}_title", None)
+    result.setdefault("article_preamble", None)
+    result.setdefault("clause_preamble", None)
+    return result
+
+
 def context_ids(blocks, nodes, owners, owned_ids, special):
     block_map = {block.block_id: block for block in blocks}
     owner = owners[owned_ids[0]]

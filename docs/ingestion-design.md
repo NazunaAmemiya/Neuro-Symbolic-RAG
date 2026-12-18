@@ -107,7 +107,10 @@ Windows while the vector original remains available. All candidates remain out o
 text and downstream embedding text. `scripts/audit_formulas.py` checks OMML coverage and
 image byte identity, then produces a local review queue. It cannot certify the equation's
 meaning; images classified as ordinary images may also require visual review. A separate,
-ignored `formula_reviews.json` can supply transcriptions checked against source images.
+shared `config/formula_reviews.json` supplies source-bound review records. Image-only
+visual confirmations do not fabricate a LaTeX transcription; the original media remains
+preserved for retrieval and citation.
+
 Reviews are keyed by the DOCX and media/OMML SHA-256 hashes; stale reviews never replace
 source content. The whole document remains `requires_review` until all content classes
 have been checked. Extracted OLE

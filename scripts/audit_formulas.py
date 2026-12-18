@@ -31,7 +31,10 @@ MATH_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-dir", type=Path, default=Path("data/source_packages"))
-    parser.add_argument("--output", type=Path, default=Path("data/derived/formula_audit.json"))
+    parser.add_argument(
+        "--output", type=Path,
+        default=Path("data/derived/audits/formulas/formula_audit.json"),
+    )
     parser.add_argument("--formula-ocr", choices=("off", "pix2tex"), default="off")
     parser.add_argument("--formula-reviews", type=Path)
     args = parser.parse_args()
@@ -77,7 +80,9 @@ def main() -> None:
                     "sha256": sha256(asset.data).hexdigest(),
                     "byte_identical_to_docx": asset.data == original,
                     "review_status": (
-                        "reviewed_visual" if asset.metadata.get("reviewed_latex") else "unverified"
+                        "reviewed_visual"
+                        if asset.metadata.get("review_status") == "reviewed_visual"
+                        else "unverified"
                     ),
                 }
                 if asset.kind is AssetKind.FORMULA_IMAGE:
@@ -85,6 +90,7 @@ def main() -> None:
                     item["ocr_candidate_latex"] = asset.metadata.get("ocr_candidate_latex")
                     item["reviewed_latex"] = asset.metadata.get("reviewed_latex")
                     item["reviewer"] = asset.metadata.get("reviewer")
+                    item["review_kind"] = asset.metadata.get("review_kind")
                     media.append(item)
                 else:
                     other_images.append(item)
