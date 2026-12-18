@@ -1,0 +1,397 @@
+{
+  "scope": "Baseline QA trực tiếp, không dùng KG; câu hỏi một căn cứ trong ba gói đấu thầu 01/2024, 79/2025 và 134/2026",
+  "status": "draft_source_checked_requires_human_review",
+  "difficulty_policy": "Easy: trả lời từ một chunk nguồn; không yêu cầu nối quan hệ giữa văn bản hoặc kết luận hiệu lực từng điều khoản.",
+  "questions": [
+    {
+      "id": "e01",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, E-TBMST là viết tắt của thông báo gì?",
+      "expected_answer": "Thông báo mời sơ tuyển qua mạng.",
+      "expected_chunk_ids": [
+        "3eb15e4a0ab121ef7c1b59ee"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/01_2024_TT-BKHĐT.docx",
+      "evidence_excerpt": "a) E-TBMST là thông báo mời sơ tuyển qua mạng;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e02",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, E-TBMQT có nghĩa là gì?",
+      "expected_answer": "Thông báo mời quan tâm qua mạng.",
+      "expected_chunk_ids": [
+        "ec93e07a1d7f2b9658c6e0cf"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/01_2024_TT-BKHĐT.docx",
+      "evidence_excerpt": "b) E-TBMQT là thông báo mời quan tâm qua mạng;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e03",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, E-TBMT là loại thông báo nào?",
+      "expected_answer": "Thông báo mời thầu hoặc thông báo mời chào hàng qua mạng.",
+      "expected_chunk_ids": [
+        "96fc5a7886b7c27203b69eeb"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/01_2024_TT-BKHĐT.docx",
+      "evidence_excerpt": "c) E-TBMT là thông báo mời thầu, thông báo mời chào hàng qua mạng;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e04",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, E-HSĐXTC là viết tắt của hồ sơ gì?",
+      "expected_answer": "Hồ sơ đề xuất về tài chính qua mạng.",
+      "expected_chunk_ids": [
+        "9f14a27bff619e1bff8bd891"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/01_2024_TT-BKHĐT.docx",
+      "evidence_excerpt": "l) E-HSĐXTC là hồ sơ đề xuất về tài chính qua mạng.",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e05",
+      "difficulty": "easy",
+      "category": "provision",
+      "question": "Theo khoản 1 Điều 2 Thông tư 01/2024/TT-BKHĐT, thông tư áp dụng cho nhóm tổ chức, cá nhân nào?",
+      "expected_answer": "Tổ chức, cá nhân liên quan đến việc lựa chọn nhà thầu thuộc phạm vi điều chỉnh tại Điều 1.",
+      "expected_chunk_ids": [
+        "dc36d273e72c208b7b6614ad"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/01_2024_TT-BKHĐT.docx",
+      "evidence_excerpt": "1. Tổ chức, cá nhân liên quan đến việc lựa chọn nhà thầu thuộc phạm vi điều chỉnh quy định tại Điều 1 của Thông tư này.",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e06",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, hồ sơ mời thầu xây lắp qua mạng một giai đoạn một túi hồ sơ là Mẫu số nào?",
+      "expected_answer": "Mẫu số 3A.",
+      "expected_chunk_ids": [
+        "43069c5a50bbc2c82f62c248"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3A.doc",
+      "evidence_excerpt": "MẪU SỐ 3A\nHỒ SƠ MỜI THẦU\nXÂY LẮP QUA MẠNG\nMỘT GIAI ĐOẠN MỘT TÚI HỒ SƠ\n(Ban hành kèm theo Thông tư số 01/2024/TT-BKHĐT ngày 15 tháng 02 năm 2024 của Bộ trưởng Bộ Kế hoạch và Đầu tư)\nHỒ SƠ MỜI THẦU",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e07",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Trong bộ biểu mẫu của Thông tư 01/2024/TT-BKHĐT, Mẫu số 3B dùng cho loại hồ sơ nào?",
+      "expected_answer": "Hồ sơ mời thầu xây lắp qua mạng một giai đoạn hai túi hồ sơ.",
+      "expected_chunk_ids": [
+        "121b968643494553c6193ccb"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3B.doc",
+      "evidence_excerpt": "MẪU SỐ 3B\nHỒ SƠ MỜI THẦU\nXÂY LẮP QUA MẠNG\nMỘT GIAI ĐOẠN HAI TÚI HỒ SƠ\n(Ban hành kèm theo Thông tư số 01/2024/TT-BKHĐT ngày 15 tháng 02 năm 2024 của Bộ trưởng Bộ Kế hoạch và Đầu tư)\nHỒ SƠ MỜI THẦU",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e08",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, mẫu hồ sơ mời sơ tuyển xây lắp qua mạng mang số mấy?",
+      "expected_answer": "Mẫu số 3C.",
+      "expected_chunk_ids": [
+        "c56bc03fe37150356ce9a9f2"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 3C.doc",
+      "evidence_excerpt": "MẪU SỐ 3C\nHỒ SƠ MỜI SƠ TUYỂN\nXÂY LẮP QUA MẠNG\n(Ban hành kèm theo Thông tư số 01/2024/TT-BKHĐT ngày 15 tháng 02 năm 2024 của Bộ trưởng Bộ Kế hoạch và Đầu tư)\nHỒ SƠ MỜI SƠ TUYỂN",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e09",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, Mẫu số 4A là hồ sơ mời thầu cho loại gói thầu nào?",
+      "expected_answer": "Mua sắm hàng hóa qua mạng một giai đoạn một túi hồ sơ.",
+      "expected_chunk_ids": [
+        "8419b02c4f8134f3ed58b78e"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 4A.docx",
+      "evidence_excerpt": "MẪU SỐ 4A\nHỒ SƠ MỜI THẦU\nMUA SẮM HÀNG HÓA QUA MẠNG MỘT GIAI ĐOẠN MỘT TÚI HỒ SƠ\n(Ban hành kèm theo Thông tư số 01/2024/TT-BKHĐT ngày 15 tháng 02 năm 2024 của Bộ trưởng Bộ Kế hoạch và Đầu tư)\nHỒ SƠ MỜI THẦU",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e10",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Thông tư 01/2024/TT-BKHĐT, hồ sơ mời quan tâm dịch vụ tư vấn qua mạng là Mẫu số nào?",
+      "expected_answer": "Mẫu số 6B.",
+      "expected_chunk_ids": [
+        "902d43a8448ddb1e2329e4f5"
+      ],
+      "expected_source_file": "Bidding_Law/01_2024_TT-BKHDT/Mau so 6B.doc",
+      "evidence_excerpt": "MẪU SỐ 6B\nHỒ SƠ MỜI QUAN TÂM\nDỊCH VỤ TƯ VẤN QUA MẠNG\n(Ban hành kèm theo Thông tư số 01/2024/TT-BKHĐT ngày 15 tháng 02 năm 2024 của Bộ trưởng Bộ Kế hoạch và Đầu tư)\nHỒ SƠ MỜI QUAN TÂM",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e11",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 79/2025/TT-BTC, E-TBMST có nghĩa là gì?",
+      "expected_answer": "Thông báo mời sơ tuyển qua mạng.",
+      "expected_chunk_ids": [
+        "ad99e660903f01c5cf307aec"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/79_2025_TT-BTC.docx",
+      "evidence_excerpt": "a) E-TBMST là thông báo mời sơ tuyển qua mạng;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e12",
+      "difficulty": "easy",
+      "category": "definition",
+      "question": "Theo Thông tư 79/2025/TT-BTC, E-HSDT là viết tắt của hồ sơ gì?",
+      "expected_answer": "Hồ sơ dự thầu đối với đấu thầu rộng rãi, đấu thầu hạn chế hoặc chào hàng cạnh tranh qua mạng.",
+      "expected_chunk_ids": [
+        "8bbef8c22081f1d3ce8fcd19"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/79_2025_TT-BTC.docx",
+      "evidence_excerpt": "i) E-HSDT là hồ sơ dự thầu đối với đấu thầu rộng rãi qua mạng, đấu thầu hạn chế qua mạng, chào hàng cạnh tranh qua mạng;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e13",
+      "difficulty": "easy",
+      "category": "provision",
+      "question": "Thông tư 79/2025/TT-BTC ghi địa chỉ Hệ thống mạng đấu thầu quốc gia là gì?",
+      "expected_answer": "https://muasamcong.mof.gov.vn.",
+      "expected_chunk_ids": [
+        "2afd823c042f81ebb7481340"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/79_2025_TT-BTC.docx",
+      "evidence_excerpt": "1. Hệ thống mạng đấu thầu quốc gia (sau đây gọi là Hệ thống) là hệ thống công nghệ thông tin do Bộ Tài chính xây dựng và quản lý theo quy định tại khoản 18 Điều 4 của Luật Đấu thầu có địa chỉ tại https://muasamcong.mof.gov.vn.",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e14",
+      "difficulty": "easy",
+      "category": "provision",
+      "question": "Theo khoản 1 Điều 2 Thông tư 79/2025/TT-BTC, nhóm nào thuộc đối tượng áp dụng của thông tư?",
+      "expected_answer": "Tổ chức, cá nhân liên quan đến việc lựa chọn nhà thầu thuộc phạm vi Điều 1.",
+      "expected_chunk_ids": [
+        "f7ad191d86c6797c6a518a50"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/79_2025_TT-BTC.docx",
+      "evidence_excerpt": "1. Tổ chức, cá nhân liên quan đến việc lựa chọn nhà thầu thuộc phạm vi điều chỉnh quy định tại Điều 1 của Thông tư này.",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e15",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Trong bộ mẫu ban hành kèm Thông tư 79/2025/TT-BTC, Mẫu số 3A dùng để lập hồ sơ gì?",
+      "expected_answer": "Hồ sơ mời thầu xây lắp qua mạng một giai đoạn một túi hồ sơ.",
+      "expected_chunk_ids": [
+        "04aa703d4e830312e7f8a816"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/3. Xây lắp/3. Mẫu số 3A_E-HSMT Xây lắp 1 túi.docx",
+      "evidence_excerpt": "MẪU SỐ 3A\nHỒ SƠ MỜI THẦU\nXÂY LẮP QUA MẠNG\nMỘT GIAI ĐOẠN MỘT TÚI HỒ SƠ\n(Ban hành kèm theo Thông tư số 79/2025/TT-BTC\nngày 04 tháng 8 năm 2025 của Bộ trưởng Bộ Tài chính)\nHỒ SƠ MỜI THẦU",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e16",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Thông tư 79/2025/TT-BTC, Mẫu số 4A là hồ sơ mời thầu cho loại gói thầu nào?",
+      "expected_answer": "Mua sắm hàng hóa qua mạng một giai đoạn một túi hồ sơ.",
+      "expected_chunk_ids": [
+        "43e3777abbdca82dde637741"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/4. Hàng hóa/4. Mẫu số 4A E-HSMT hàng hóa 1 túi.docx",
+      "evidence_excerpt": "MẪU SỐ 4A\nHỒ SƠ MỜI THẦU\nMUA SẮM HÀNG HÓA QUA MẠNG MỘT GIAI ĐOẠN MỘT TÚI HỒ SƠ\n(Ban hành kèm theo Thông tư số 79/2025/TT-BTC\nngày 04 tháng 8 năm 2025 của Bộ trưởng Bộ Tài chính)\nHỒ SƠ MỜI THẦU",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e17",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Mẫu số 6B kèm Thông tư 79/2025/TT-BTC là hồ sơ gì?",
+      "expected_answer": "Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng.",
+      "expected_chunk_ids": [
+        "323c1fedae7161dfc08f9e19"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/6. Tư vấn/6. Mẫu số 6B_E-HSMQT tư vấn.docx",
+      "evidence_excerpt": "MẪU SỐ 6B\nHỒ SƠ MỜI QUAN TÂM\nDỊCH VỤ TƯ VẤN QUA MẠNG\n(Ban hành kèm theo Thông tư số 79/2025/TT-BTC\nngày 04 tháng 8 năm 2025 của Bộ trưởng Bộ Tài chính )\nHỒ SƠ MỜI QUAN TÂM",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e18",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Mẫu số 14D kèm Thông tư 79/2025/TT-BTC dùng để lập báo cáo gì?",
+      "expected_answer": "Báo cáo đánh giá hồ sơ dự thầu qua mạng cho gói thầu dịch vụ tư vấn.",
+      "expected_chunk_ids": [
+        "d263cf34845cdedd711eeb20"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/14. Báo cáo đánh giá/14D. Mau BCĐG Tư vấn .docx",
+      "evidence_excerpt": "MẪU SỐ 14D\nBÁO CÁO ĐÁNH GIÁ\nHỒ SƠ DỰ THẦU QUA MẠNG\nCHO GÓI THẦU DỊCH VỤ TƯ VẤN\n(Ban hành kèm theo Thông tư số 79/2025/TT-BTC\nngày 04 tháng 8 năm 2025 của Bộ trưởng Bộ Tài chính)",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e19",
+      "difficulty": "easy",
+      "category": "table",
+      "question": "Trong bảng ví dụ về danh mục hàng hóa của Mẫu số 4A kèm Thông tư 79/2025/TT-BTC, Hàng hóa A có mã HS nào?",
+      "expected_answer": "9025.",
+      "expected_chunk_ids": [
+        "d69b2b979273aef28cb58c5c"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/4. Hàng hóa/4. Mẫu số 4A E-HSMT hàng hóa 1 túi.docx",
+      "evidence_excerpt": "[BẢNG]\nSTT | Danh mục hàng hóa | Mã HS | Giá trị theo dự toán (VND)\n1 | Hàng hóa A | 9025 | 10.000.000.000\n2 | Hàng hóa B | 9030 | 8.000.000.000\n3 | Hàng hóa C | 9030 | 12.000.000.000",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e20",
+      "difficulty": "easy",
+      "category": "formula",
+      "question": "Trong Mẫu số 3A kèm Thông tư 79/2025/TT-BTC, công thức tính tỷ lệ sở hữu vốn được trình bày thế nào?",
+      "expected_answer": "Tỷ lệ sở hữu vốn = tổng từ i=1 đến n của X_i × Y_i.",
+      "expected_chunk_ids": [
+        "aa13e15e8cfb7db468a46ad2"
+      ],
+      "expected_source_file": "Bidding_Law/79_2025_TT-BTC/3. Xây lắp/3. Mẫu số 3A_E-HSMT Xây lắp 1 túi.docx",
+      "evidence_excerpt": "[CÔNG THỨC OMML: 4f87020604093ac3]\nTỷ lệ sở hữu vốn=\\sum_{i=1}^{n} X_{i} x Y_{i}",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e21",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Điều 2 Thông tư 134/2026/TT-BTC, Mẫu số 1A dùng để lập hồ sơ yêu cầu cho gói thầu nào?",
+      "expected_answer": "Gói thầu xây lắp.",
+      "expected_chunk_ids": [
+        "74443820374da3b7eee124f0"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/134_2026_TT-BTC.docx",
+      "evidence_excerpt": "a) Mẫu số 1A được sử dụng để lập hồ sơ yêu cầu gói thầu xây lắp;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e22",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Điều 2 Thông tư 134/2026/TT-BTC, hồ sơ yêu cầu gói thầu dịch vụ tư vấn dùng Mẫu số nào?",
+      "expected_answer": "Mẫu số 1D.",
+      "expected_chunk_ids": [
+        "adaa61bf986e9f246d9e527c"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/134_2026_TT-BTC.docx",
+      "evidence_excerpt": "d) Mẫu số 1D được sử dụng để lập hồ sơ yêu cầu gói thầu dịch vụ tư vấn;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e23",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Điều 2 Thông tư 134/2026/TT-BTC, Mẫu số 3A dùng để lập báo cáo thẩm định gì?",
+      "expected_answer": "Báo cáo thẩm định hồ sơ mời thầu.",
+      "expected_chunk_ids": [
+        "4c2da0cb34419d7d1609798b"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/134_2026_TT-BTC.docx",
+      "evidence_excerpt": "a) Mẫu số 3A được sử dụng để lập báo cáo thẩm định hồ sơ mời thầu;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e24",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo Điều 2 Thông tư 134/2026/TT-BTC, Mẫu số 4.1A dùng để lập tài liệu gì?",
+      "expected_answer": "Kế hoạch kiểm tra định kỳ hoạt động đấu thầu.",
+      "expected_chunk_ids": [
+        "cf82384580bdf132b6f91ca2"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/134_2026_TT-BTC.docx",
+      "evidence_excerpt": "a) Mẫu số 4.1A được sử dụng để lập Kế hoạch kiểm tra định kỳ hoạt động đấu thầu;",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e25",
+      "difficulty": "easy",
+      "category": "table",
+      "question": "Bảng về vị trí công việc trong Mẫu số 1A kèm Thông tư 134/2026/TT-BTC có cột nào ghi yêu cầu về kinh nghiệm?",
+      "expected_answer": "Cột Kinh nghiệm trong các công việc tương tự.",
+      "expected_chunk_ids": [
+        "01de7650dd753c55a24bdd7d"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/1. Mẫu HSYC/1A. Mẫu HSYC Xây lắp.docx",
+      "evidence_excerpt": "[BẢNG]\nSTT | Vị trí công việc | Số lượng | Kinh nghiệm trong các công việc tương tự(1) | Chứng chỉ, trình độ chuyên môn(2)\n1 | | | tối thiểu__năm hoặc\ntối thiểu___hợp đồng |\n2 | | | tối thiểu__năm hoặc\ntối thiểu___hợp đồng |\nn | | | |",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e26",
+      "difficulty": "easy",
+      "category": "table",
+      "question": "Trong bảng ví dụ danh mục hàng hóa của Mẫu số 1B kèm Thông tư 134/2026/TT-BTC, Hàng hóa B có mã HS nào?",
+      "expected_answer": "9030.",
+      "expected_chunk_ids": [
+        "46b26d6828810897ce1008d1"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/1. Mẫu HSYC/1B. Mẫu HSYC hàng hóa.docx",
+      "evidence_excerpt": "[BẢNG]\nSTT | Danh mục hàng hóa | Mã HS | Giá trị theo dự toán (VND)\n1 | Hàng hóa A | 9025 | 10.000.000.000\n2 | Hàng hóa B | 9030 | 8.000.000.000\n3 | Hàng hóa C | 9030 | 12.000.000.000",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e27",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Theo trang đầu Mẫu số 1D kèm Thông tư 134/2026/TT-BTC, mẫu này là hồ sơ yêu cầu cho loại dịch vụ nào?",
+      "expected_answer": "Dịch vụ tư vấn.",
+      "expected_chunk_ids": [
+        "8e1d9f196b80ed980c9426e9"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/1. Mẫu HSYC/1D. Mẫu HSYC Tư vấn.docx",
+      "evidence_excerpt": "MẪU SỐ 1D\nMẪU HỒ SƠ YÊU CẦU\nGÓI THẦU DỊCH VỤ TƯ VẤN\n(Kèm theo Thông tư số 134/2026/TT-BTC ngày 09 tháng 9 năm 2026\ncủa Bộ trưởng Bộ Tài chính)\nHỒ SƠ YÊU CẦU\nGÓI THẦU DỊCH VỤ TƯ VẤN",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e28",
+      "difficulty": "easy",
+      "category": "form",
+      "question": "Trong Mẫu báo cáo thẩm định hồ sơ mời thầu số 3A kèm Thông tư 134/2026/TT-BTC, Mục I có tên gì?",
+      "expected_answer": "Căn cứ pháp lý và thông tin cơ bản.",
+      "expected_chunk_ids": [
+        "080ab1bd15d4f0eb9cd467ab"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/3. Báo cáo thẩm định/03A. Mẫu BCTĐ HSMT.docx",
+      "evidence_excerpt": "I. CĂN CỨ PHÁP LÝ VÀ THÔNG TIN CƠ BẢN",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e29",
+      "difficulty": "easy",
+      "category": "table",
+      "question": "Bảng trên trang đầu Mẫu số 1A kèm Thông tư 134/2026/TT-BTC yêu cầu ghi những thông tin nào về gói thầu và dự án?",
+      "expected_answer": "Số hiệu gói thầu, tên gói thầu và dự án hoặc dự toán mua sắm.",
+      "expected_chunk_ids": [
+        "574ca3eb5d3d1cb59d9e652e"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/1. Mẫu HSYC/1A. Mẫu HSYC Xây lắp.docx",
+      "evidence_excerpt": "[BẢNG]\nSố hiệu gói thầu: | _________________\nTên gói thầu: | _________________\nDự án/dự toán mua sắm: | _________________\n[ghi số hiệu gói thầu, tên gói thầu và tên dự án/dự toán mua sắm\ntheo kế hoạch lựa chọn nhà thầu] [gộp 1x2]\nBan hành kèm theo Quyết định: | _________________\n[ghi số quyết định, ngày phát hành quyết định phê duyệt hồ sơ yêu cầu] [gộp 1x2]",
+      "review_status": "pending_human_review"
+    },
+    {
+      "id": "e30",
+      "difficulty": "easy",
+      "category": "workbook",
+      "question": "Trong tệp bảng biểu báo cáo đấu thầu kèm Thông tư 134/2026/TT-BTC, Biểu số 01 có tiêu đề tổng hợp về nội dung gì?",
+      "expected_answer": "Kết quả lựa chọn nhà thầu của các gói thầu thuộc dự án đầu tư.",
+      "expected_chunk_ids": [
+        "1a455349f7b33608a31063be"
+      ],
+      "expected_source_file": "Bidding_Law/134_2026_TT-BTC/6. Mẫu báo cáo tình hình thực hiện hoạt động đấu thầu/06. Mẫu Báo cáo đấu thầu_Bảng biểu.xlsx",
+      "evidence_excerpt": "A1: BIỂU SỐ 01\nA3: BIỂU TỔNG HỢP KẾT QUẢ LỰA CHỌN NHÀ THẦU\nA4: CÁC GÓI THẦU THUỘC DỰ ÁN ĐẦU TƯ THEO QUY ĐỊNH TẠI ĐIỂM A KHOẢN 1 ĐIỀU 2 LUẬT ĐẤU THẦU\nT5: Đơn vị: Triệu đồng\nA6: LĨNH VỰC VÀ HÌNH THỨC | D6: Dự án quan trọng quốc gia\n(1) | H6: Dự án nhóm A\n(2) | L6: Dự án nhóm B\n(3) | P6: Dự án nhóm C\n(4) | T6: Tổng (1 + 2 + 3 +4)\nD7: Tổng số gói thầu | E7: Tổng giá gói thầu | F7: Tổng giá trúng thầu | G7: Chênh lệch | H7: Tổng số gói thầu | I7: Tổng giá gói thầu | J7: Tổng giá trúng thầu | K7: Chênh lệch | L7: Tổng số gói thầu | M7: Tổng giá gói thầu | N7: Tổng giá trúng thầu | O7: Chênh lệch | P7: Tổng số gói thầu | Q7: Tổng giá gói thầu | R7: Tổng giá trúng thầu | S7: Chênh lệch | T7: Tổng số",
+      "review_status": "pending_human_review"
+    }
+  ]
+}
