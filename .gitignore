@@ -18,6 +18,7 @@ data/artifacts/*
 data/runtime/*
 !data/runtime/.gitkeep
 data/tooling/
+data/*.mp4
 
 # Private reference inputs and generated local review artifacts
 data/reference/*

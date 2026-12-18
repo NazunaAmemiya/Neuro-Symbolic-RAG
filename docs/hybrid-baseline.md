@@ -1,4 +1,4 @@
-# Baseline Jina + BM25 cho gói thông tư thử nghiệm
+# Baseline Jina + BM25
 
 Tác vụ thí điểm là tìm tên, mã và phạm vi biểu mẫu đi kèm Thông tư
 01/2024/TT-BKHĐT. Tập 10 câu hỏi nháp và đáp án tham chiếu nằm ở
@@ -26,15 +26,15 @@ nguồn pháp lý có thẩm quyền.
 
 Nguồn Office được đồng bộ từ revision đã khóa ở `config/corpus.lock.json`;
 script đồng bộ kiểm tra số file và hash toàn corpus. Sau khi chạy ingest,
-review, chunk và audit theo README, khởi động Qdrant riêng của dự án:
+review, chunk và audit theo README, dùng lệnh index toàn corpus ở phần dưới.
+Các lệnh sau đánh giá riêng bộ câu hỏi của Thông tư 01/2024 trên index đó:
 
 ```powershell
 uv sync --python 3.11 --extra dev --extra baseline
 ollama pull corvojaeger/jina-embeddings-v5-text-small
 docker compose -f compose.yaml up -d qdrant
-.venv\Scripts\python.exe scripts/hybrid_baseline.py index --qdrant-url http://127.0.0.1:6335 --runtime-dir data/runtime/hybrid_baseline_docker
-.venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate --runtime-dir data/runtime/hybrid_baseline_docker > data/derived/baseline/hybrid_evaluation.json
-.venv\Scripts\python.exe scripts/hybrid_baseline.py ask --runtime-dir data/runtime/hybrid_baseline_docker --question "Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng dùng Mẫu số nào?"
+.venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate --runtime-dir data/runtime/full_corpus --package-filter 01_2024_TT-BKHDT
+.venv\Scripts\python.exe scripts/hybrid_baseline.py ask --runtime-dir data/runtime/full_corpus --package-filter 01_2024_TT-BKHDT --question "Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng dùng Mẫu số nào?"
 ```
 
 Ollama phải đang chạy. Container mới dùng cổng `127.0.0.1:6335`, tách khỏi
@@ -62,6 +62,7 @@ top 5. Hai runtime có thể khác thứ tự ở các kết quả gần nhau.
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-deepseek-baseline.ps1 `
   -SecretFile 'C:\duong-dan-rieng\deepseek.env' `
+  -PackageFilter '01_2024_TT-BKHDT' `
   -Question 'Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng dùng Mẫu số nào?'
 ```
 
@@ -99,12 +100,21 @@ Năm view dài nhất theo loại đều được model chấp nhận và trả 
 Kết quả này xác nhận mẫu đầu vào, chưa xác nhận toàn bộ 32.375 view hoặc chất
 lượng truy xuất bảng.
 
-Indexer mặc định gửi tối đa 16 view trong một request. Có thể giảm bằng
-`--embedding-batch-size 8` (hoặc số nhỏ hơn) khi máy thiếu RAM/VRAM. Nếu
-Ollama từ chối một batch vì giới hạn tải, adapter chia đôi batch và giữ nguyên
-thứ tự vector. Nếu chỉ một view vẫn bị từ chối, lệnh dừng: khi đó phải xử lý
-độ dài của view đó, chứ giảm kích thước batch không giúp được. Ollama vẫn được
-gọi với `truncate: false` để không cắt mất nội dung mà không báo.
+Indexer mặc định gửi tối đa **4 view**, tổng văn bản đầu vào tối đa **24.576
+byte UTF-8 trong một request**, và từ chối view riêng lẻ quá **8.192 byte
+UTF-8**. Các giới hạn
+được kiểm tra trước khi gọi Ollama; có thể đổi bằng `--embedding-batch-size`,
+`--max-input-utf8-bytes` và `--max-request-utf8-bytes`. Dù đặt batch 8, giới
+hạn tổng byte vẫn tách request sớm khi cần. Lần audit local hiện tại ghi view
+dài nhất 5.841 byte và profile dài nhất 5.400 byte, đều dưới ngưỡng mỗi input.
+Không có view hay profile nào trong snapshot hiện tại vượt 8.192 byte. Probe
+Ollama gửi riêng view dài nhất theo từng loại; số token lớn nhất trong năm
+view thử là 1.864 (hàng Excel). Byte chỉ là ngưỡng tải bảo thủ, không phải
+token của Jina. Nếu Ollama vẫn từ
+chối một batch hoặc request hết thời gian chờ, adapter chia đôi batch và giữ
+nguyên thứ tự vector. Nếu chỉ một view bị từ chối, lệnh dừng để kiểm tra và
+chia chính view đó, giữ offset
+truy ngược chunk. Ollama luôn nhận `truncate: false` để không cắt ngầm nội dung.
 
 Có thể index một số nguồn đã chọn để đánh giá bảng và công thức trước khi chạy
 toàn corpus. `--source-file` nhận đường dẫn tương đối ghi trong chunk manifest
@@ -135,7 +145,59 @@ sách căn cứ; chế độ `mixed` vẫn có thể đưa hồ sơ lên trướ
 runtime riêng. Lệnh này có thể tốn nhiều thời gian và dung lượng; baseline một
 package ở trên vẫn là phép thử nhanh. Indexer tạo collection mang mã phiên bản,
 kiểm tra số điểm đã ghi, rồi mới thay `index.json` để lệnh `ask` đọc index mới.
-Collection cũ vẫn còn để có thể quay lại. Nếu lần index bị lỗi, collection đang
-dùng không bị xóa; collection dở dang cần được kiểm tra hoặc dọn thủ công trước
-khi chạy lại cùng dữ liệu và model. Hiện chưa chuyển Qdrant alias; `index.json`
-là con trỏ của script local.
+Collection cũ vẫn còn để có thể quay lại. Nếu lần index bị ngắt, chạy lại cùng
+lệnh và cùng runtime: indexer kiểm tra hash của chuỗi đã gửi Jina, dùng lại
+những điểm khớp và chỉ sinh vector còn thiếu. Điểm đã có nhưng khác hash khiến
+lệnh dừng để tránh trộn hai phiên bản dữ liệu. `index.json` chỉ được cập nhật
+sau khi đếm đủ điểm. Hiện chưa chuyển Qdrant alias; `index.json` là con trỏ
+của script local. Tên collection gắn với digest Jina, cấu hình BM25 và phiên
+bản FastEmbed; lệnh hỏi cũng kiểm tra phiên bản FastEmbed. Chạy lại một chỉ
+mục hoàn chỉnh chỉ xác minh và dùng lại các vector cũ.
+
+Lần chạy thử toàn corpus dùng các lệnh sau; dữ liệu Qdrant vẫn ở local và không
+đưa lên GitHub:
+
+```powershell
+docker compose -f compose.yaml up -d qdrant
+.venv\Scripts\python.exe scripts/audit_embedding_inputs.py
+.venv\Scripts\python.exe scripts/hybrid_baseline.py index --all-packages `
+  --qdrant-url http://127.0.0.1:6335 --runtime-dir data/runtime/full_corpus
+.venv\Scripts\python.exe scripts/audit_vector_index.py `
+  --runtime-dir data/runtime/full_corpus
+```
+
+Lần chạy local hiện tại ghi 32.375 vector nội dung và 211 vector hồ sơ. Báo cáo
+`data/derived/baseline/vector_index_audit.json` đối chiếu số điểm Qdrant với
+view nguồn theo từng loại chunk. 863 chunk trống chỉ chứa đoạn văn rỗng và
+không có asset nên không tạo vector; số chunk có văn bản được index là 29.801.
+Audit vector chỉ xác nhận độ phủ và snapshot đầu vào, không xác nhận đúng căn
+cứ pháp lý hoặc chất lượng truy xuất.
+
+Trên index toàn corpus, 10 câu hỏi nháp của Thông tư 01/2024 đạt 7/10 trong
+top 5 khi tìm không lọc. Khi giới hạn `--package-filter 01_2024_TT-BKHDT`,
+chúng đạt 10/10; Mẫu 3A đạt 3/3 trong top 5 khi thêm `--source-file-filter`.
+Hai câu hỏi Excel đạt 2/2 trong top 5 khi chọn đúng workbook và bật
+`--sheet-routing`. Các bộ câu hỏi còn nhỏ và có nhãn lấy từ chính corpus;
+cần thiết kế bước chọn package/nguồn từ câu hỏi trước khi dùng retrieval toàn
+corpus cho người dùng cuối.
+
+Đánh giá workbook Excel riêng:
+
+```powershell
+.venv\Scripts\python.exe scripts/hybrid_baseline.py index `
+  --package 07_2024_TT-BKHDT `
+  --source-file 'Bidding_Law/07_2024_TT-BKHDT/05. Mẫu Báo cáo đấu thầu hàng năm_Bảng biểu.xlsx' `
+  --embedding-batch-size 8 --runtime-dir data/runtime/xlsx_review
+.venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate `
+  --runtime-dir data/runtime/xlsx_review --retrieval-mode content `
+  --search-strategy hybrid --sheet-routing `
+  --evaluation config/retrieval-xlsx-review.sample.json
+```
+
+`--sheet-routing` chỉ lọc khi câu hỏi nêu rõ “Biểu số ...”; nếu không có điểm
+trong sheet đó thì truy vấn lại không lọc. Tùy chọn này hiện chỉ dùng với index
+được tạo riêng từ các file Excel bằng `--source-file`; tránh loại nhầm biểu mẫu
+DOCX trong index hỗn hợp. Trên workbook mẫu, chunk tiêu đề
+Biểu 01 lên từ hạng 7 thành hạng 2; hàng xây lắp lên từ hạng 2 thành hạng 1.
+Tập hai câu hỏi này chỉ chứng minh tên sheet giúp truy xuất workbook đang thử;
+chưa đại diện cho mọi file Excel hoặc bảng trong DOCX.

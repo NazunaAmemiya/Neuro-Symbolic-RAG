@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$SecretFile,
     [Parameter(Mandatory = $true)][string]$Question,
     [string]$QdrantUrl = 'http://127.0.0.1:6335',
+    [string]$PackageFilter,
     [string]$Model = 'deepseek-flash'
 )
 
@@ -31,11 +32,17 @@ try {
     [Environment]::SetEnvironmentVariable('DEEPSEEK_API_KEY', $key, 'Process')
     Push-Location -LiteralPath $projectDir
     try {
-        & $python -X utf8 scripts/hybrid_baseline.py ask `
-            --runtime-dir data/runtime/hybrid_baseline_docker `
-            --qdrant-url $QdrantUrl `
-            --question $Question `
-            --deepseek-model $Model
+        $arguments = @(
+            '-X', 'utf8', 'scripts/hybrid_baseline.py', 'ask',
+            '--runtime-dir', 'data/runtime/full_corpus',
+            '--qdrant-url', $QdrantUrl,
+            '--question', $Question,
+            '--deepseek-model', $Model
+        )
+        if (-not [string]::IsNullOrWhiteSpace($PackageFilter)) {
+            $arguments += @('--package-filter', $PackageFilter)
+        }
+        & $python @arguments
         if ($LASTEXITCODE -ne 0) { throw 'DeepSeek baseline command failed.' }
     }
     finally {

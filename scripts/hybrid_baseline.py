@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import os
+import re
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from hashlib import sha256
@@ -19,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.baseline_source import PACKAGE, breadcrumb, iter_document_rows, load_entries
+from scripts.embedding_batches import EmbeddingBatchBuffer, model_input
 
 MODEL = "corvojaeger/jina-embeddings-v5-text-small"
 COLLECTION = "phase1_jina_bm25_content"
@@ -30,10 +34,11 @@ def jina_embed(texts: list[str], role: str, model: str, url: str) -> list[list[f
     """Preserve input order while reducing an Ollama batch rejected for size/load."""
     if not texts:
         return []
-    inputs = [f"{role}: {' '.join(text.split())}" for text in texts]
+    inputs = [model_input(role, text) for text in texts]
     request = urllib.request.Request(
         f"{url.rstrip('/')}/api/embed",
-        data=json.dumps({"model": model, "input": inputs, "truncate": False}).encode(),
+        data=json.dumps({"model": model, "input": inputs, "truncate": False},
+                        ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
     try:
@@ -42,20 +47,30 @@ def jina_embed(texts: list[str], role: str, model: str, url: str) -> list[list[f
     except urllib.error.HTTPError as error:
         if error.code not in {400, 413, 429, 500, 502, 503, 504}:
             raise
-        if len(texts) == 1:
-            raise ValueError(
-                f"Ollama rejected one {role} input ({len(inputs[0])} characters, "
-                f"HTTP {error.code}); inspect the input and model before retrying"
-            ) from error
-        middle = len(texts) // 2
-        print(f"Ollama HTTP {error.code}; retrying {len(texts)} inputs as "
-              f"{middle}+{len(texts)-middle}", file=sys.stderr, flush=True)
-        return (jina_embed(texts[:middle], role, model, url)
-                + jina_embed(texts[middle:], role, model, url))
+        return split_embedding_request(texts, role, model, url, f"HTTP {error.code}", error)
+    except TimeoutError as error:
+        return split_embedding_request(texts, role, model, url, "timeout", error)
+    except urllib.error.URLError as error:
+        if not isinstance(error.reason, TimeoutError):
+            raise
+        return split_embedding_request(texts, role, model, url, "timeout", error)
     vectors = body.get("embeddings", [])
     if len(vectors) != len(texts) or any(len(v) != DIMENSION for v in vectors):
         raise ValueError("Ollama returned an unexpected embedding count or dimension")
     return vectors
+
+
+def split_embedding_request(texts: list[str], role: str, model: str, url: str,
+                            reason: str, error: Exception) -> list[list[float]]:
+    if len(texts) == 1:
+        size = len(model_input(role, texts[0]).encode("utf-8"))
+        raise ValueError(f"Ollama failed on one {role} input ({size} UTF-8 bytes, "
+                         f"{reason}); inspect this view and model") from error
+    middle = len(texts) // 2
+    print(f"Ollama {reason}; retrying {len(texts)} inputs as "
+          f"{middle}+{len(texts)-middle}", file=sys.stderr, flush=True)
+    return (jina_embed(texts[:middle], role, model, url)
+            + jina_embed(texts[middle:], role, model, url))
 
 
 def ollama_model_digest(model: str, url: str) -> str:
@@ -87,7 +102,7 @@ def upsert(db, sparse_model, batch: list[tuple], collection: str, model: str, ur
     dense = jina_embed(texts, "Document", model, url)
     sparse = list(sparse_model.embed(texts))
     points = []
-    for (row, view, _, path, context), dense_vector, sparse_vector in zip(batch, dense, sparse, strict=True):
+    for (row, view, text, path, context), dense_vector, sparse_vector in zip(batch, dense, sparse, strict=True):
         points.append(models.PointStruct(
             id=point_id(row["chunk_id"], view),
             vector={"dense": dense_vector, "bm25": models.SparseVector(
@@ -102,16 +117,66 @@ def upsert(db, sparse_model, batch: list[tuple], collection: str, model: str, ur
                      "owner_node_id": row["owner_node_id"],
                      "admin": row.get("admin", {}),
                      "chunk_kind": row["metadata"].get("chunk_kind", row["metadata"].get("content_kind")),
-                     "breadcrumb": path, "context": context, "view": view},
+                     "sheet": row["metadata"].get("sheet"),
+                     "breadcrumb": path, "context": context, "view": view,
+                     "embedding_input_sha256": embedding_input_hash(text)},
         ))
     db.upsert(collection, points=points, wait=True)
 
 
+def embedding_input_hash(text: str) -> str:
+    return sha256(model_input("Document", text).encode("utf-8")).hexdigest()
+
+
+def upsert_missing(db, sparse_model, batch: list[tuple], collection: str,
+                   model: str, url: str, resume: bool) -> int:
+    """Reuse only vectors whose exact model input still matches the local chunk."""
+    if not resume:
+        upsert(db, sparse_model, batch, collection, model, url)
+        return len(batch)
+    ids = [point_id(row["chunk_id"], view) for row, view, *_ in batch]
+    points = db.retrieve(collection, ids=ids, with_payload=True, with_vectors=False)
+    existing = {point.id: point.payload for point in points}
+    missing = []
+    for item, point_key in zip(batch, ids, strict=True):
+        payload = existing.get(point_key)
+        if payload is None:
+            missing.append(item)
+        elif (payload.get("chunk_id") != item[0]["chunk_id"]
+              or payload.get("view") != item[1]
+              or payload.get("embedding_input_sha256") != embedding_input_hash(item[2])):
+            raise ValueError(f"Staged vector differs from local embedding input: {point_key}")
+    if missing:
+        upsert(db, sparse_model, missing, collection, model, url)
+    return len(missing)
+
+
+def ensure_collection(db, collection: str) -> bool:
+    """Return whether a compatible staged collection already exists."""
+    if not db.collection_exists(collection):
+        db.create_collection(
+            collection,
+            vectors_config={"dense": models.VectorParams(size=DIMENSION,
+                                                         distance=models.Distance.COSINE)},
+            sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
+        )
+        return False
+    params = db.get_collection(collection).config.params
+    dense = params.vectors.get("dense") if isinstance(params.vectors, dict) else None
+    sparse = (params.sparse_vectors or {}).get("bm25")
+    if (dense is None or dense.size != DIMENSION or dense.distance != models.Distance.COSINE
+            or sparse is None or sparse.modifier != models.Modifier.IDF):
+        raise ValueError(f"Staged collection has incompatible vector configuration: {collection}")
+    return True
+
+
 def index(chunks_root: Path, runtime: Path, package: str | None, model: str,
-          ollama_url: str, qdrant_url: str | None, batch_size: int = 16,
-          source_files: list[str] | None = None):
-    if batch_size < 1:
-        raise ValueError("batch_size must be at least 1")
+          ollama_url: str, qdrant_url: str | None, batch_size: int = 4,
+          source_files: list[str] | None = None,
+          max_input_bytes: int = 8192, max_request_bytes: int = 24576):
+    batch_limits = {"max_items": batch_size, "max_input_bytes": max_input_bytes,
+                    "max_request_bytes": max_request_bytes}
+    EmbeddingBatchBuffer(**batch_limits)
     entries = load_entries(chunks_root, package)
     if source_files:
         selected = set(source_files)
@@ -124,25 +189,23 @@ def index(chunks_root: Path, runtime: Path, package: str | None, model: str,
     model_digest = ollama_model_digest(model, ollama_url)
     manifest_hash = sha256((chunks_root / "manifest.json").read_bytes()).hexdigest()
     profile = "jina_v5_document_query_context_views_v1"
-    index_schema_version = 2
+    sparse_profile = "Qdrant/bm25:disable_stemmer:empty_stopwords:english"
+    fastembed_version = importlib.metadata.version("fastembed")
+    index_schema_version = 4
     build_id = sha256(json.dumps([manifest_hash, package, sorted(source_files or []),
-                                  model, model_digest, profile, index_schema_version]).encode()).hexdigest()[:12]
+                                  model, model_digest, profile, sparse_profile,
+                                  fastembed_version, index_schema_version]).encode()).hexdigest()[:12]
     content_collection = f"{COLLECTION}_{build_id}"
     profile_collection = f"{PROFILES}_{build_id}"
     db = qdrant_client(runtime, qdrant_url)
     try:
-        for collection in (content_collection, profile_collection):
-            if db.collection_exists(collection):
-                raise ValueError(f"Staged collection already exists: {collection}; inspect it before retrying")
-            db.create_collection(
-                collection,
-                vectors_config={"dense": models.VectorParams(size=DIMENSION,
-                                                             distance=models.Distance.COSINE)},
-                sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
-            )
+        resume_content = ensure_collection(db, content_collection)
+        resume_profile = ensure_collection(db, profile_collection)
         titles = {}
-        batch = []
+        buffer = EmbeddingBatchBuffer(**batch_limits)
         vectors = 0
+        new_vectors = 0
+        progress_group = 0
         chunks = 0
         for entry in entries:
             for row, nodes in iter_document_rows(chunks_root, entry):
@@ -155,20 +218,32 @@ def index(chunks_root: Path, runtime: Path, package: str | None, model: str,
                     if not body:
                         continue
                     context = view.get("context", "")
-                    batch.append((row, str(number), f"{path}\n{context}\n{body}", path, context))
-                    if len(batch) >= batch_size:
-                        upsert(db, sparse_model, batch, content_collection, model, ollama_url)
-                        vectors += len(batch)
-                        batch.clear()
-                        if vectors % 320 == 0:
+                    ready = buffer.add((row, str(number), f"{path}\n{context}\n{body}", path, context))
+                    if ready:
+                        new_vectors += upsert_missing(db, sparse_model, ready, content_collection,
+                                                      model, ollama_url, resume_content)
+                        vectors += len(ready)
+                        if vectors // 320 > progress_group:
+                            progress_group = vectors // 320
                             print(f"indexed {vectors} content vectors", file=sys.stderr, flush=True)
-        if batch:
-            upsert(db, sparse_model, batch, content_collection, model, ollama_url)
-            vectors += len(batch)
+        ready = buffer.drain()
+        if ready:
+            new_vectors += upsert_missing(db, sparse_model, ready, content_collection,
+                                          model, ollama_url, resume_content)
+            vectors += len(ready)
         profiles = [(row, "title", row["display_text"].strip(), path, "")
                     for row, path in titles.values()]
-        for start in range(0, len(profiles), batch_size):
-            upsert(db, sparse_model, profiles[start:start + batch_size], profile_collection, model, ollama_url)
+        new_profiles = 0
+        profile_buffer = EmbeddingBatchBuffer(**batch_limits)
+        for item in profiles:
+            ready = profile_buffer.add(item)
+            if ready:
+                new_profiles += upsert_missing(db, sparse_model, ready, profile_collection,
+                                               model, ollama_url, resume_profile)
+        ready = profile_buffer.drain()
+        if ready:
+            new_profiles += upsert_missing(db, sparse_model, ready, profile_collection,
+                                           model, ollama_url, resume_profile)
         content_count = db.count(content_collection, exact=True).count
         profile_count = db.count(profile_collection, exact=True).count
         if content_count != vectors or profile_count != len(profiles):
@@ -179,9 +254,14 @@ def index(chunks_root: Path, runtime: Path, package: str | None, model: str,
     result = {"package_id": package, "source_files": sorted(source_files or []),
               "model": model, "model_digest": model_digest,
               "embedding_profile": profile, "index_schema_version": index_schema_version,
+              "sparse_profile": sparse_profile, "fastembed_version": fastembed_version,
               "embedding_batch_size": batch_size, "dense_dimension": DIMENSION,
+              "max_input_utf8_bytes": max_input_bytes,
+              "max_request_utf8_bytes": max_request_bytes,
               "documents": len(entries),
               "chunks": chunks, "content_vectors": vectors, "profile_vectors": len(profiles),
+              "new_content_vectors": new_vectors, "reused_content_vectors": vectors - new_vectors,
+              "new_profile_vectors": new_profiles,
               "collection": content_collection, "profile_collection": profile_collection,
               "qdrant_url": qdrant_url,
               "manifest_sha256": manifest_hash}
@@ -192,22 +272,42 @@ def index(chunks_root: Path, runtime: Path, package: str | None, model: str,
 
 
 def search_collection(db, collection: str, vector: list[float], sparse_vector,
-                      limit: int, strategy: str = "hybrid"):
+                      limit: int, strategy: str = "hybrid", query_filter=None):
     query = models.SparseVector(indices=sparse_vector.indices.tolist(),
                                 values=sparse_vector.values.tolist())
     if strategy == "dense":
-        return db.query_points(collection, query=vector, using="dense", limit=limit,
+        return db.query_points(collection, query=vector, using="dense", query_filter=query_filter, limit=limit,
                                with_payload=True).points
     if strategy == "bm25":
-        return db.query_points(collection, query=query, using="bm25", limit=limit,
+        return db.query_points(collection, query=query, using="bm25", query_filter=query_filter, limit=limit,
                                with_payload=True).points
     return db.query_points(
         collection,
-        prefetch=[models.Prefetch(query=vector, using="dense", limit=max(limit * 3, 10)),
-                  models.Prefetch(query=query, using="bm25", limit=max(limit * 3, 10))],
+        prefetch=[models.Prefetch(query=vector, using="dense", filter=query_filter,
+                                 limit=max(limit * 3, 10)),
+                  models.Prefetch(query=query, using="bm25", filter=query_filter,
+                                 limit=max(limit * 3, 10))],
         query=models.FusionQuery(fusion=models.Fusion.RRF), limit=limit,
         with_payload=True,
     ).points
+
+
+def requested_sheet(question: str) -> str | None:
+    folded = unicodedata.normalize("NFKD", question).encode("ascii", "ignore").decode().lower()
+    match = re.search(r"\bbieu\s*(?:so\s*)?0*(\d{1,2})([a-z]?)\b", folded)
+    if not match:
+        return None
+    return f"Bieu {int(match.group(1)):02d}{match.group(2).upper()}"
+
+
+def payload_filter(package: str | None = None, source_file: str | None = None,
+                   sheet: str | None = None):
+    conditions = [
+        models.FieldCondition(key=key, match=models.MatchValue(value=value))
+        for key, value in (("package_id", package), ("source_file", source_file), ("sheet", sheet))
+        if value
+    ]
+    return models.Filter(must=conditions) if conditions else None
 
 
 def deepseek_generate_answer(question: str, citations: list[dict], model: str) -> str:
@@ -254,10 +354,20 @@ def deepseek_generate_answer(question: str, citations: list[dict], model: str) -
 def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
         mode: str, ollama_url: str,
         qdrant_url: str | None = None, deepseek_model: str | None = None,
-        strategy: str = "hybrid"):
+        strategy: str = "hybrid", sheet_routing: bool = False,
+        package_filter: str | None = None, source_file_filter: str | None = None):
     metadata = json.loads((runtime / "index.json").read_text(encoding="utf-8"))
+    if sheet_routing:
+        selected_sources = metadata.get("source_files") or []
+        scoped_sources = [source_file_filter] if source_file_filter else selected_sources
+        if not scoped_sources or not all(
+                source.lower().endswith((".xlsx", ".xlsm")) for source in scoped_sources):
+            raise ValueError("Sheet routing requires an explicit Excel source file filter")
     if sha256((chunks_root / "manifest.json").read_bytes()).hexdigest() != metadata["manifest_sha256"]:
         raise ValueError("Chunk manifest changed; rebuild the index")
+    if (metadata.get("fastembed_version")
+            and importlib.metadata.version("fastembed") != metadata["fastembed_version"]):
+        raise ValueError("FastEmbed BM25 version changed; rebuild the index")
     if metadata.get("model_digest") and ollama_model_digest(metadata["model"], ollama_url) != metadata["model_digest"]:
         raise ValueError("Ollama embedding model changed; rebuild the index")
     vector = jina_embed([question], "Query", metadata["model"], ollama_url)[0]
@@ -265,13 +375,22 @@ def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
     db = qdrant_client(runtime, qdrant_url or metadata.get("qdrant_url"))
     try:
         found = []
+        sheet = requested_sheet(question) if sheet_routing else None
+        base_filter = payload_filter(package_filter, source_file_filter)
+        content_filter = payload_filter(package_filter, source_file_filter, sheet)
         if mode in {"mixed", "profile"}:
             limit = min(3, top_k) if mode == "mixed" else top_k
             found.extend((point, "profile") for point in search_collection(
-                db, metadata["profile_collection"], vector, sparse_vector, limit, strategy))
+                db, metadata["profile_collection"], vector, sparse_vector,
+                limit, strategy, base_filter))
         if mode in {"mixed", "content"}:
-            found.extend((point, "content") for point in search_collection(
-                db, metadata["collection"], vector, sparse_vector, max(top_k * 4, 20), strategy))
+            content = search_collection(db, metadata["collection"], vector, sparse_vector,
+                                        max(top_k * 4, 20), strategy, content_filter)
+            if sheet and not content:
+                content = search_collection(db, metadata["collection"], vector, sparse_vector,
+                                            max(top_k * 4, 20), strategy, base_filter)
+                sheet = None
+            found.extend((point, "content") for point in content)
     finally:
         db.close()
     wanted = {point.payload["chunk_id"] for point, _ in found}
@@ -319,7 +438,9 @@ def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
     return {"question": question, "answer": answer,
             "answer_mode": "deepseek" if deepseek_model else "candidates",
             "citations": citations, "scope": metadata["package_id"],
-            "retrieval_mode": mode, "search_strategy": strategy}
+            "retrieval_mode": mode, "search_strategy": strategy,
+            "routed_sheet": sheet, "package_filter": package_filter,
+            "source_file_filter": source_file_filter}
 
 
 def main():
@@ -331,8 +452,10 @@ def main():
     parser.add_argument("--package", default=PACKAGE)
     parser.add_argument("--all-packages", action="store_true", help="Index every source package")
     parser.add_argument("--source-file", action="append", help="Exact relative source file; repeat to index a review sample")
-    parser.add_argument("--embedding-batch-size", type=int, default=16,
-                        help="Maximum inputs per Ollama request; rejected batches are halved")
+    parser.add_argument("--embedding-batch-size", type=int, default=4,
+                        help="Maximum views per Ollama request; rejected batches are halved")
+    parser.add_argument("--max-input-utf8-bytes", type=int, default=8192)
+    parser.add_argument("--max-request-utf8-bytes", type=int, default=24576)
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--deepseek-model", help="Opt in to cloud generation, e.g. deepseek-flash")
@@ -340,6 +463,10 @@ def main():
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--retrieval-mode", choices=["mixed", "profile", "content"], default="mixed")
     parser.add_argument("--search-strategy", choices=["hybrid", "dense", "bm25"], default="hybrid")
+    parser.add_argument("--sheet-routing", action="store_true",
+                        help="Restrict content search to an explicitly named Excel sheet")
+    parser.add_argument("--package-filter", help="Restrict retrieval to one source package")
+    parser.add_argument("--source-file-filter", help="Restrict retrieval to one exact source path")
     parser.add_argument("--chunks-dir", type=Path, default=Path("data/derived/chunks"))
     parser.add_argument("--runtime-dir", type=Path, default=Path("data/runtime/hybrid_baseline"))
     parser.add_argument("--evaluation", type=Path, default=Path("config/baseline-evaluation.sample.json"))
@@ -348,20 +475,23 @@ def main():
         result = index(args.chunks_dir, args.runtime_dir,
                        None if args.all_packages else args.package, args.model,
                        args.ollama_url, args.qdrant_url, args.embedding_batch_size,
-                       args.source_file)
+                       args.source_file, args.max_input_utf8_bytes,
+                       args.max_request_utf8_bytes)
     elif args.command == "ask":
         if not args.question:
             parser.error("--question is required")
         result = ask(args.question, args.chunks_dir, args.runtime_dir, args.top_k,
                      args.retrieval_mode, args.ollama_url,
-                     args.qdrant_url, args.deepseek_model, args.search_strategy)
+                     args.qdrant_url, args.deepseek_model, args.search_strategy,
+                     args.sheet_routing, args.package_filter, args.source_file_filter)
     else:
         dataset = json.loads(args.evaluation.read_text(encoding="utf-8"))
         rows = []
         for item in dataset["questions"]:
             answer = ask(item["question"], args.chunks_dir, args.runtime_dir, args.top_k,
                          args.retrieval_mode, args.ollama_url,
-                         args.qdrant_url, args.deepseek_model, args.search_strategy)
+                         args.qdrant_url, args.deepseek_model, args.search_strategy,
+                         args.sheet_routing, args.package_filter, args.source_file_filter)
             citations = answer["citations"]
             rows.append({"id": item["id"],
                          "hit_at_1": bool(citations and citations[0]["chunk_id"] in item["expected_chunk_ids"]),
@@ -372,7 +502,9 @@ def main():
                          "retrieved_chunk_ids": [c["chunk_id"] for c in citations],
                          "answer": answer["answer"]})
         result = {"questions": len(rows), "mode": args.retrieval_mode,
-                  "strategy": args.search_strategy,
+                  "strategy": args.search_strategy, "sheet_routing": args.sheet_routing,
+                  "package_filter": args.package_filter,
+                  "source_file_filter": args.source_file_filter,
                   "hit_at_1": sum(row["hit_at_1"] for row in rows),
                   "source_hit_at_1": sum(row["source_hit_at_1"] for row in rows),
                   "hit_at_k": sum(row["hit_at_k"] for row in rows),

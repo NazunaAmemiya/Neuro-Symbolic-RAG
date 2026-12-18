@@ -1,0 +1,18 @@
+{
+  "scope": "Workbook báo cáo đấu thầu hàng năm đi kèm Thông tư 07/2024/TT-BKHĐT; đánh giá tìm sheet và hàng bảng",
+  "status": "draft_source_checked",
+  "questions": [
+    {
+      "id": "sheet_01_header",
+      "question": "Biểu số 01 của mẫu báo cáo đấu thầu hàng năm tổng hợp kết quả lựa chọn nhà thầu gì?",
+      "expected_chunk_ids": ["1f38d937d8e2c83cf3123a59"],
+      "expected_source_file": "Bidding_Law/07_2024_TT-BKHDT/05. Mẫu Báo cáo đấu thầu hàng năm_Bảng biểu.xlsx"
+    },
+    {
+      "id": "sheet_01_construction_row",
+      "question": "Trong Biểu số 01, hàng xây lắp có những thông tin gì?",
+      "expected_chunk_ids": ["be1448f09557326a6d00d3e8"],
+      "expected_source_file": "Bidding_Law/07_2024_TT-BKHDT/05. Mẫu Báo cáo đấu thầu hàng năm_Bảng biểu.xlsx"
+    }
+  ]
+}
