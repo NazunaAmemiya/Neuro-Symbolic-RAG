@@ -1,12 +1,62 @@
 # Baseline Jina + BM25
 
-Tác vụ thí điểm là tìm tên, mã và phạm vi biểu mẫu đi kèm Thông tư
-01/2024/TT-BKHĐT. Tập 10 câu hỏi nháp và đáp án tham chiếu nằm ở
-`config/baseline-evaluation.sample.json`; bản local có thể lưu tại
-`data/derived/baseline/evaluation.json`. Đây chưa phải bộ kiểm
-thử độc lập cho toàn corpus. Audit chunk hiện có `failed_documents: 0` nhưng
-`indexing_ready: false`; phép lập chỉ mục này chỉ là thử nghiệm, chưa phải bước
-nghiệm thu dữ liệu cho toàn dự án.
+Tài liệu này giải thích cách tạo embedding và đánh giá truy xuất. Xem
+[README](../README.md#dựng-dữ-liệu-và-qdrant-từ-bản-clone-mới) để dựng nguồn,
+Markdown, registry hiệu lực và chunks trước. Baseline không dùng KG. Audit chunk
+đã có `failed_documents: 0`; `indexing_ready: false` cho biết nhóm chưa hoàn
+thành các gate nghiệm thu dữ liệu, không ngăn chạy baseline thử nghiệm.
+
+## Chạy index toàn corpus từ chunks đã chuẩn bị
+
+Mở Docker Desktop và Ollama, sau đó chạy tại thư mục gốc repo:
+
+```powershell
+uv sync --python 3.11 --extra dev --extra baseline
+ollama pull corvojaeger/jina-embeddings-v5-text-small
+docker compose -f compose.yaml up -d qdrant
+.venv\Scripts\python.exe scripts/audit_embedding_inputs.py
+.venv\Scripts\python.exe scripts/hybrid_baseline.py index --all-packages `
+  --qdrant-url http://127.0.0.1:6335 `
+  --runtime-dir data/runtime/full_corpus
+.venv\Scripts\python.exe scripts/audit_vector_index.py `
+  --runtime-dir data/runtime/full_corpus
+```
+
+`ollama pull` chỉ tải model. Lệnh `index` đọc các `embedding_views` từ chunks,
+gửi theo batch sang Ollama, nhận dense vector, tạo sparse BM25 và ghi cả hai
+vào Qdrant. Lệnh audit cuối đối chiếu số vector thực tế với đầu vào. Index
+đã dựng trên máy nhóm có 32.375 vector nội dung và 211 vector hồ sơ.
+
+```powershell
+.venv\Scripts\python.exe scripts/hybrid_baseline.py ask `
+  --runtime-dir data/runtime/full_corpus `
+  --question 'Theo Thông tư 134/2026/TT-BTC, Mẫu số 1A dùng để lập hồ sơ gì?'
+.venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate `
+  --runtime-dir data/runtime/full_corpus `
+  --evaluation config/baseline-evaluation.easy.draft.json
+```
+
+30 câu Easy trong file mới có đáp án và chunk tham chiếu nhưng vẫn chờ nhóm
+kiểm tra thủ công. Lệnh `evaluate` đo `hit_at_1`, `hit_at_k` của chunk và
+source; nó chưa chấm câu trả lời sinh bởi LLM. Script vẫn mặc định dùng file
+10 câu `config/baseline-evaluation.sample.json` nếu bỏ tham số `--evaluation`.
+
+## Dữ liệu được lưu ở đâu, chạy lại thế nào?
+
+- `data/runtime/qdrant-server/`: volume Qdrant chứa vector; Docker Compose dùng
+  `127.0.0.1:6335`. Đóng/mở container không cần embedding lại.
+- `data/runtime/full_corpus/index.json`: tên hai collection, digest model và
+  hash manifest chunks. Lệnh `ask` dùng file này để chọn index đúng.
+- Cả hai thư mục đều được Git ignore. Bản clone mới không tự có vector;
+  teammate phải chạy `index` sau khi tái tạo chunks. Không có bước tải vector
+  từ GitHub hoặc Hugging Face.
+- Nếu index bị gián đoạn, chạy lại đúng lệnh `index` với cùng `runtime-dir`.
+  Indexer so hash đầu vào và dùng lại các vector đã ghi; chỉ sinh phần thiếu.
+  Nếu model hoặc snapshot thay đổi, không trộn vector của hai phiên bản.
+- Nếu cần index không dùng Docker, bỏ `--qdrant-url` và dùng runtime khác;
+  đó là Qdrant local mode, không phải container ở trên.
+
+## Cấu trúc embedding và retrieval
 
 Phép thử dùng `corvojaeger/jina-embeddings-v5-text-small` qua Ollama local để
 tạo dense vector 1.024 chiều. Prefix `Document:` và `Query:` giữ đúng quy ước
@@ -25,14 +75,10 @@ Chunk gốc và offset vẫn lấy từ file local, không biến payload Qdrant
 nguồn pháp lý có thẩm quyền.
 
 Nguồn Office được đồng bộ từ revision đã khóa ở `config/corpus.lock.json`;
-script đồng bộ kiểm tra số file và hash toàn corpus. Sau khi chạy ingest,
-review, chunk và audit theo README, dùng lệnh index toàn corpus ở phần dưới.
-Các lệnh sau đánh giá riêng bộ câu hỏi của Thông tư 01/2024 trên index đó:
+script đồng bộ kiểm tra số file và hash toàn corpus. Các lệnh sau chỉ đánh giá
+bộ 10 câu cũ của Thông tư 01/2024 trên index đã dựng ở trên:
 
 ```powershell
-uv sync --python 3.11 --extra dev --extra baseline
-ollama pull corvojaeger/jina-embeddings-v5-text-small
-docker compose -f compose.yaml up -d qdrant
 .venv\Scripts\python.exe scripts/hybrid_baseline.py evaluate --runtime-dir data/runtime/full_corpus --package-filter 01_2024_TT-BKHDT
 .venv\Scripts\python.exe scripts/hybrid_baseline.py ask --runtime-dir data/runtime/full_corpus --package-filter 01_2024_TT-BKHDT --question "Hồ sơ mời quan tâm dịch vụ tư vấn qua mạng dùng Mẫu số nào?"
 ```
@@ -141,9 +187,8 @@ trong kết quả hybrid. Đây là lỗi thứ hạng cần đánh giá thêm t
 mẫu trước khi điều chỉnh. `--retrieval-mode content` bỏ hồ sơ tiêu đề khỏi danh
 sách căn cứ; chế độ `mixed` vẫn có thể đưa hồ sơ lên trước đoạn trả lời.
 
-Để lập chỉ mục toàn bộ package, thêm `--all-packages` vào lệnh `index` và dùng
-runtime riêng. Lệnh này có thể tốn nhiều thời gian và dung lượng; baseline một
-package ở trên vẫn là phép thử nhanh. Indexer tạo collection mang mã phiên bản,
+Lệnh index toàn corpus ở đầu tài liệu dùng `--all-packages` và runtime riêng;
+ví dụ một file ở trên chỉ là phép thử nhanh. Indexer tạo collection mang mã phiên bản,
 kiểm tra số điểm đã ghi, rồi mới thay `index.json` để lệnh `ask` đọc index mới.
 Collection cũ vẫn còn để có thể quay lại. Nếu lần index bị ngắt, chạy lại cùng
 lệnh và cùng runtime: indexer kiểm tra hash của chuỗi đã gửi Jina, dùng lại
@@ -153,18 +198,6 @@ sau khi đếm đủ điểm. Hiện chưa chuyển Qdrant alias; `index.json` l
 của script local. Tên collection gắn với digest Jina, cấu hình BM25 và phiên
 bản FastEmbed; lệnh hỏi cũng kiểm tra phiên bản FastEmbed. Chạy lại một chỉ
 mục hoàn chỉnh chỉ xác minh và dùng lại các vector cũ.
-
-Lần chạy thử toàn corpus dùng các lệnh sau; dữ liệu Qdrant vẫn ở local và không
-đưa lên GitHub:
-
-```powershell
-docker compose -f compose.yaml up -d qdrant
-.venv\Scripts\python.exe scripts/audit_embedding_inputs.py
-.venv\Scripts\python.exe scripts/hybrid_baseline.py index --all-packages `
-  --qdrant-url http://127.0.0.1:6335 --runtime-dir data/runtime/full_corpus
-.venv\Scripts\python.exe scripts/audit_vector_index.py `
-  --runtime-dir data/runtime/full_corpus
-```
 
 Lần chạy local hiện tại ghi 32.375 vector nội dung và 211 vector hồ sơ. Báo cáo
 `data/derived/baseline/vector_index_audit.json` đối chiếu số điểm Qdrant với
