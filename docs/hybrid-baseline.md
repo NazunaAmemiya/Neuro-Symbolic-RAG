@@ -36,10 +36,25 @@ vào Qdrant. Lệnh audit cuối đối chiếu số vector thực tế với đ
   --evaluation config/baseline-evaluation.easy.draft.json
 ```
 
-30 câu Easy trong file mới có đáp án và chunk tham chiếu nhưng vẫn chờ nhóm
-kiểm tra thủ công. Lệnh `evaluate` đo `hit_at_1`, `hit_at_k` của chunk và
+30 câu Easy trong file mới có đáp án và chunk tham chiếu để nhóm rà soát.
+Lệnh `evaluate` đo `hit_at_1`, `hit_at_k` của chunk và
 source; nó chưa chấm câu trả lời sinh bởi LLM. Script vẫn mặc định dùng file
 10 câu `config/baseline-evaluation.sample.json` nếu bỏ tham số `--evaluation`.
+
+Khi câu hỏi nêu một số văn bản có trong corpus, lệnh hỏi tự giới hạn vào
+gói đó. Câu hỏi nêu "theo Điều" ưu tiên văn bản chính; số mẫu duy nhất chọn
+file mẫu tương ứng; "tệp bảng biểu" cùng số Biểu chọn workbook và sheet khi
+xác định được. Câu hỏi không rõ hoặc nhắc nhiều văn bản vẫn tìm rộng.
+Nếu số văn bản được nêu không có trong snapshot, hệ thống trả "văn bản chưa có
+trong corpus". Dùng `--no-auto-route` để so với truy xuất toàn corpus;
+`--package-filter` và `--source-file-filter` dành cho thử nghiệm một nguồn cụ thể.
+
+Với câu hỏi về bảng trong một file biểu mẫu đã chọn rõ, hệ thống đọc cấu trúc
+hàng/cột của **toàn bộ file** để tìm bảng có cả nhãn hàng và tiêu đề cột được
+hỏi. Nó chỉ đưa bảng lên đầu khi có một bảng khớp rõ nhất; nếu nhiều bảng
+cùng khớp hoặc không đủ thông tin, thứ hạng Qdrant được giữ nguyên. Bước này
+hiện áp dụng cho bảng Word có cấu trúc ô; workbook Excel cần cơ chế nhận diện
+vùng bảng và header riêng. Đây là bước chọn căn cứ, chưa tự trả lời giá trị ô.
 
 ## Dữ liệu được lưu ở đâu, chạy lại thế nào?
 
@@ -87,8 +102,8 @@ Ollama phải đang chạy. Container mới dùng cổng `127.0.0.1:6335`, tách
 stack thực tập cũ. Volume ở `data/runtime/qdrant-server/` được Git ignore;
 teammate dựng lại bằng cùng lệnh `index`. Bỏ `--qdrant-url` nếu muốn thử Qdrant
 local mode không cần Docker. `index.json` ghi digest mô hình Ollama; lệnh hỏi
-dừng nếu mô hình đã đổi sau khi lập chỉ mục. `mixed` mặc định lấy tối đa ba hồ sơ tiêu đề và
-bổ sung chunk nội dung; `content` chỉ dùng chỉ mục nội dung. Hai số
+dừng nếu mô hình đã đổi sau khi lập chỉ mục. `content` hiện là mặc định và
+chỉ dùng chunk nội dung; `mixed` lấy tối đa ba hồ sơ tiêu đề rồi bổ sung chunk. Hai số
 `hit_at_k` và `source_hit_at_k` đo khớp chunk và khớp tệp theo nhãn nháp,
 `hit_at_1` cho biết căn cứ đúng có đứng đầu hay không. Các chỉ số này không
 đo tính đúng đắn pháp lý của câu trả lời.
@@ -119,6 +134,33 @@ Lệnh này gửi câu hỏi và tối đa năm đoạn căn cứ đến DeepSee
 định chỉ liệt kê nguồn ứng viên và không gọi dịch vụ cloud.
 Trong một ca thử, `deepseek-flash` chọn đúng Mẫu 3B và dẫn nguồn [5]; đây
 chưa phải kết quả đánh giá mô hình sinh trên cả bộ 10 câu.
+
+Để tạo báo cáo câu trả lời cho cả bộ 30 câu, dùng cùng launcher với
+`-EvaluationFile` thay cho `-Question`:
+
+```powershell
+New-Item -ItemType Directory -Force data/derived/baseline | Out-Null
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-deepseek-baseline.ps1 `
+  -SecretFile 'C:\duong-dan-rieng\deepseek.env' `
+  -EvaluationFile config/baseline-evaluation.easy.draft.json `
+  > data/derived/baseline/evaluation_easy_generation.json
+```
+
+Mỗi kết quả giữ câu hỏi, đáp án tham chiếu, câu trả lời, thứ tự chunk đã truy
+xuất và các đoạn căn cứ. `citation_numbers_valid` chỉ xác nhận ký hiệu `[n]`
+trỏ tới một căn cứ trong lượt chạy đó; nhóm vẫn phải đọc xem **nội dung đoạn
+được dẫn có hỗ trợ kết luận hay không**. Một lượt chạy local trên chính bộ
+30 câu đã dùng để tinh chỉnh có 30/30 chunk trong top 5 và 30/30 câu trả lời
+dẫn ít nhất một chunk tham chiếu. Đây không phải accuracy trên tập độc lập.
+Các câu hỏi không nêu đủ thông tư hoặc file biểu mẫu cần được ghi rõ phạm vi
+trong phiên hỏi trước khi chấm khả năng tự định tuyến.
+
+Khi rà báo cáo, với mỗi câu nhóm ghi nhận: (1) kết luận chính có khớp đáp án
+tham chiếu; (2) các số `[n]` có dẫn đúng đoạn chứa thông tin đó; (3) bảng có
+đúng hàng và cột; (4) công thức có đúng ký hiệu; (5) tiêu đề biểu mẫu/Excel
+có đủ dòng xác định phạm vi; và (6) có mệnh đề phụ nào thiếu căn cứ hay không.
+Các câu thiếu định danh văn bản hoặc hỏi hiệu lực từng điều khoản cần được
+đánh giá riêng, không tính như câu Easy một căn cứ của bộ này.
 
 Nguồn Office vẫn ở Hugging Face. SeaweedFS chỉ thêm khi nhóm cần kho S3
 local. SQLite dùng cho lịch sử chat khi có quản lý phiên; Neo4j chờ thiết kế

@@ -1,12 +1,16 @@
 param(
     [Parameter(Mandatory = $true)][string]$SecretFile,
-    [Parameter(Mandatory = $true)][string]$Question,
+    [string]$Question,
+    [string]$EvaluationFile,
     [string]$QdrantUrl = 'http://127.0.0.1:6335',
     [string]$PackageFilter,
     [string]$Model = 'deepseek-flash'
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($Question) -eq [string]::IsNullOrWhiteSpace($EvaluationFile)) {
+    throw 'Provide exactly one of -Question or -EvaluationFile.'
+}
 $projectDir = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $projectDir '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) {
@@ -32,13 +36,19 @@ try {
     [Environment]::SetEnvironmentVariable('DEEPSEEK_API_KEY', $key, 'Process')
     Push-Location -LiteralPath $projectDir
     try {
+        $command = if ($EvaluationFile) { 'evaluate' } else { 'ask' }
         $arguments = @(
-            '-X', 'utf8', 'scripts/hybrid_baseline.py', 'ask',
+            '-X', 'utf8', 'scripts/hybrid_baseline.py', $command,
             '--runtime-dir', 'data/runtime/full_corpus',
             '--qdrant-url', $QdrantUrl,
-            '--question', $Question,
             '--deepseek-model', $Model
         )
+        if ($EvaluationFile) {
+            $arguments += @('--evaluation', $EvaluationFile)
+        }
+        else {
+            $arguments += @('--question', $Question)
+        }
         if (-not [string]::IsNullOrWhiteSpace($PackageFilter)) {
             $arguments += @('--package-filter', $PackageFilter)
         }

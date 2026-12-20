@@ -50,7 +50,8 @@ def test_formula_context_crosses_image_and_views_cover_long_text():
     formula = next(row for row in rows if row["metadata"]["chunk_kind"] == "formula")
     assert formula["metadata"]["context_block_ids"] == ["h", "d"]
     text = "a" * 80000
-    views = embedding_views(text, "context" * 1000)
+    views = embedding_views(text, "context" * 1000, "mixed.docx",
+                            size=3200, context_characters=800)
     assert "".join(view["text"] for view in views) == text
     assert all(len(view["text"]) <= 3200 and len(view["context"]) <= 800 for view in views)
     assert all(view["text"] == text[view["start"]:view["end"]] for view in views)

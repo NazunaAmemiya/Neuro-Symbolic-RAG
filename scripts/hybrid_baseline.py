@@ -23,6 +23,8 @@ if str(ROOT) not in sys.path:
 
 from scripts.baseline_source import PACKAGE, breadcrumb, iter_document_rows, load_entries
 from scripts.embedding_batches import EmbeddingBatchBuffer, model_input
+from scripts.query_routing import route_query
+from scripts.table_rerank import unique_table_chunk
 
 MODEL = "corvojaeger/jina-embeddings-v5-text-small"
 COLLECTION = "phase1_jina_bm25_content"
@@ -301,10 +303,13 @@ def requested_sheet(question: str) -> str | None:
 
 
 def payload_filter(package: str | None = None, source_file: str | None = None,
-                   sheet: str | None = None):
+                   sheet: str | None = None, source_role: str | None = None,
+                   chunk_id: str | None = None):
     conditions = [
         models.FieldCondition(key=key, match=models.MatchValue(value=value))
-        for key, value in (("package_id", package), ("source_file", source_file), ("sheet", sheet))
+        for key, value in (("package_id", package), ("source_file", source_file),
+                           ("sheet", sheet), ("source_role", source_role),
+                           ("chunk_id", chunk_id))
         if value
     ]
     return models.Filter(must=conditions) if conditions else None
@@ -315,16 +320,18 @@ def deepseek_generate_answer(question: str, citations: list[dict], model: str) -
     if not api_key:
         raise ValueError("DEEPSEEK_API_KEY is required for cloud generation")
     evidence = "\n\n".join(
-        f"[{i}] Tệp: {item['source_file']}\nTiêu đề: {item['document_heading']}\n"
-        f"Ngữ cảnh: {item.get('context', '')}\nĐoạn: {item['excerpt']}"
+        f"[{i}] Tệp: {item['source_file']}\nĐoạn: {item['excerpt']}"
         for i, item in enumerate(citations[:5], 1)
     )
     payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": (
-                "Bạn trả lời câu hỏi về biểu mẫu pháp luật chỉ bằng căn cứ được cung cấp. "
-                "Chọn đúng một biểu mẫu phù hợp nhất, trả lời một câu và ghi số nguồn [n]. "
+                "Bạn trả lời trực tiếp câu hỏi dựa duy nhất trên các đoạn căn cứ được cung cấp. "
+                "Chỉ nêu thông tin được hỏi, giữ đúng tên, số liệu và công thức trong căn cứ; "
+                "tránh chép thêm nội dung không liên quan từ biểu mẫu. "
+                "Chỉ dẫn [n] nếu chính đoạn [n] trực tiếp hỗ trợ kết luận; "
+                "không dẫn đoạn khác chỉ vì cùng tệp. "
                 "Nếu căn cứ không đủ hoặc mâu thuẫn, nói 'Không đủ căn cứ'. "
                 "Không tự suy đoán hiệu lực pháp lý."
             )},
@@ -335,27 +342,40 @@ def deepseek_generate_answer(question: str, citations: list[dict], model: str) -
         "stream": False,
     }
     base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
-    request = urllib.request.Request(
-        f"{base_url}/chat/completions",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        body = json.load(response)
-    choice = body["choices"][0]
-    if choice.get("finish_reason") != "stop":
-        raise RuntimeError(f"DeepSeek response did not finish normally: {choice.get('finish_reason')}")
-    answer = choice["message"]["content"].strip()
-    if not answer:
-        raise RuntimeError("DeepSeek returned an empty answer")
-    return answer
+    for attempt in range(2):
+        request = urllib.request.Request(
+            f"{base_url}/chat/completions",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=120) as response:
+            body = json.load(response)
+        choice = body["choices"][0]
+        if choice.get("finish_reason") != "stop":
+            raise RuntimeError(f"DeepSeek response did not finish normally: {choice.get('finish_reason')}")
+        answer = choice["message"]["content"].strip()
+        if not answer:
+            raise RuntimeError("DeepSeek returned an empty answer")
+        if answer.casefold().startswith("không đủ căn cứ"):
+            return answer
+        numbers = [int(value) for value in re.findall(r"\[(\d+)\]", answer)]
+        if numbers and all(1 <= number <= len(citations) for number in numbers):
+            return answer
+        if attempt == 0:
+            payload["messages"].append({"role": "user", "content": (
+                "Hãy trả lời lại. Câu trả lời phải dẫn ít nhất một đoạn [n] trực tiếp "
+                "hỗ trợ kết luận; chỉ dùng các số nguồn đã cung cấp. Nếu không có "
+                "đoạn nào hỗ trợ, trả lời 'Không đủ căn cứ'."
+            )})
+    return "Không đủ căn cứ"
 
 
 def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
         mode: str, ollama_url: str,
         qdrant_url: str | None = None, deepseek_model: str | None = None,
         strategy: str = "hybrid", sheet_routing: bool = False,
-        package_filter: str | None = None, source_file_filter: str | None = None):
+        package_filter: str | None = None, source_file_filter: str | None = None,
+        auto_route: bool = True):
     metadata = json.loads((runtime / "index.json").read_text(encoding="utf-8"))
     if sheet_routing:
         selected_sources = metadata.get("source_files") or []
@@ -370,14 +390,27 @@ def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
         raise ValueError("FastEmbed BM25 version changed; rebuild the index")
     if metadata.get("model_digest") and ollama_model_digest(metadata["model"], ollama_url) != metadata["model_digest"]:
         raise ValueError("Ollama embedding model changed; rebuild the index")
+    routing = (route_query(question, load_entries(chunks_root, metadata["package_id"]))
+               if auto_route and not package_filter and not source_file_filter else None)
+    if routing and routing["missing_document"] and not package_filter and not source_file_filter:
+        return {"question": question, "answer": "Văn bản được hỏi chưa có trong corpus",
+                "answer_mode": "no_source", "citations": [], "scope": metadata["package_id"],
+                "retrieval_mode": mode, "search_strategy": strategy,
+                "routed_sheet": None, "package_filter": None, "source_file_filter": None,
+                "routing": routing}
+    selected_package = package_filter or (routing["package"] if routing else None)
+    selected_source = source_file_filter or (routing["source_file"] if routing else None)
+    selected_role = (routing["source_role"] if routing and not source_file_filter else None)
     vector = jina_embed([question], "Query", metadata["model"], ollama_url)[0]
     sparse_vector = next(bm25_model(runtime).query_embed(question))
+    selected_entries = load_entries(chunks_root, metadata["package_id"])
+    table_chunk_id = unique_table_chunk(question, chunks_root, selected_entries, selected_source)
     db = qdrant_client(runtime, qdrant_url or metadata.get("qdrant_url"))
     try:
         found = []
-        sheet = requested_sheet(question) if sheet_routing else None
-        base_filter = payload_filter(package_filter, source_file_filter)
-        content_filter = payload_filter(package_filter, source_file_filter, sheet)
+        sheet = requested_sheet(question) if sheet_routing or (routing and routing["sheet_candidate"]) else None
+        base_filter = payload_filter(selected_package, selected_source, source_role=selected_role)
+        content_filter = payload_filter(selected_package, selected_source, sheet, selected_role)
         if mode in {"mixed", "profile"}:
             limit = min(3, top_k) if mode == "mixed" else top_k
             found.extend((point, "profile") for point in search_collection(
@@ -391,6 +424,13 @@ def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
                                             max(top_k * 4, 20), strategy, base_filter)
                 sheet = None
             found.extend((point, "content") for point in content)
+            if table_chunk_id:
+                exact = search_collection(
+                    db, metadata["collection"], vector, sparse_vector, 1, strategy,
+                    payload_filter(selected_package, selected_source, chunk_id=table_chunk_id))
+                if exact:
+                    found = [(exact[0], "structured_table")] + [
+                        item for item in found if item[0].payload["chunk_id"] != table_chunk_id]
     finally:
         db.close()
     wanted = {point.payload["chunk_id"] for point, _ in found}
@@ -440,7 +480,7 @@ def ask(question: str, chunks_root: Path, runtime: Path, top_k: int,
             "citations": citations, "scope": metadata["package_id"],
             "retrieval_mode": mode, "search_strategy": strategy,
             "routed_sheet": sheet, "package_filter": package_filter,
-            "source_file_filter": source_file_filter}
+            "source_file_filter": source_file_filter, "routing": routing}
 
 
 def main():
@@ -461,12 +501,14 @@ def main():
     parser.add_argument("--deepseek-model", help="Opt in to cloud generation, e.g. deepseek-flash")
     parser.add_argument("--qdrant-url", help="Qdrant server URL; omitted uses local mode")
     parser.add_argument("--top-k", type=int, default=5)
-    parser.add_argument("--retrieval-mode", choices=["mixed", "profile", "content"], default="mixed")
+    parser.add_argument("--retrieval-mode", choices=["mixed", "profile", "content"], default="content")
     parser.add_argument("--search-strategy", choices=["hybrid", "dense", "bm25"], default="hybrid")
     parser.add_argument("--sheet-routing", action="store_true",
                         help="Restrict content search to an explicitly named Excel sheet")
     parser.add_argument("--package-filter", help="Restrict retrieval to one source package")
     parser.add_argument("--source-file-filter", help="Restrict retrieval to one exact source path")
+    parser.add_argument("--no-auto-route", action="store_true",
+                        help="Disable conservative routing from explicit document identifiers")
     parser.add_argument("--chunks-dir", type=Path, default=Path("data/derived/chunks"))
     parser.add_argument("--runtime-dir", type=Path, default=Path("data/runtime/hybrid_baseline"))
     parser.add_argument("--evaluation", type=Path, default=Path("config/baseline-evaluation.sample.json"))
@@ -483,7 +525,8 @@ def main():
         result = ask(args.question, args.chunks_dir, args.runtime_dir, args.top_k,
                      args.retrieval_mode, args.ollama_url,
                      args.qdrant_url, args.deepseek_model, args.search_strategy,
-                     args.sheet_routing, args.package_filter, args.source_file_filter)
+                     args.sheet_routing, args.package_filter, args.source_file_filter,
+                     not args.no_auto_route)
     else:
         dataset = json.loads(args.evaluation.read_text(encoding="utf-8"))
         rows = []
@@ -491,15 +534,26 @@ def main():
             answer = ask(item["question"], args.chunks_dir, args.runtime_dir, args.top_k,
                          args.retrieval_mode, args.ollama_url,
                          args.qdrant_url, args.deepseek_model, args.search_strategy,
-                         args.sheet_routing, args.package_filter, args.source_file_filter)
+                         args.sheet_routing, args.package_filter, args.source_file_filter,
+                         not args.no_auto_route)
             citations = answer["citations"]
+            cited_numbers = [int(value) for value in re.findall(r"\[(\d+)\]", answer["answer"])]
             rows.append({"id": item["id"],
+                         "question": item["question"],
+                         "expected_answer": item.get("expected_answer"),
                          "hit_at_1": bool(citations and citations[0]["chunk_id"] in item["expected_chunk_ids"]),
                          "source_hit_at_1": bool(citations and citations[0]["source_file"] == item["expected_source_file"]),
                          "hit_at_k": any(c["chunk_id"] in item["expected_chunk_ids"] for c in citations),
                          "source_hit_at_k": any(c["source_file"] == item["expected_source_file"]
                                                 for c in citations),
                          "retrieved_chunk_ids": [c["chunk_id"] for c in citations],
+                         "cited_chunk_ids": [citations[number - 1]["chunk_id"]
+                                             for number in cited_numbers if 1 <= number <= len(citations)],
+                         "citation_numbers_valid": bool(cited_numbers) and all(
+                             1 <= number <= len(citations) for number in cited_numbers),
+                         "citations": [{"chunk_id": c["chunk_id"],
+                                        "source_file": c["source_file"],
+                                        "excerpt": c["excerpt"]} for c in citations],
                          "answer": answer["answer"]})
         result = {"questions": len(rows), "mode": args.retrieval_mode,
                   "strategy": args.search_strategy, "sheet_routing": args.sheet_routing,
